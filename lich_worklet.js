@@ -21,6 +21,15 @@ class LichProcessor extends AudioWorkletProcessor {
     this.holdOn = false;
     this.kickOn = false;
     this.kickVol = 0.75;
+    this.hatsOn = false;
+    this.hatsVol = 0.35;
+    this.hatDecay = 0.22;
+    this.hatEnv = 0.0;
+    this.hatCurDec = 0.035;
+    this.hatPhases = new Float32Array(6);
+    this.hatRatios = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
+    this.hatHpPrevIn = 0.0;
+    this.hatHpPrevOut = 0.0;
     this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1;
 
     this.padOn = false;
@@ -114,6 +123,9 @@ class LichProcessor extends AudioWorkletProcessor {
           for (const v of this.voices) if (!v.auto && !this.heldNotes.includes(v.midi)) v.gate = false;
         }
         this.holdOn = m.holdOn; this.kickOn = m.kickOn; this.kickVol = m.kickVol;
+        this.hatsOn = !!m.hatsOn;
+        if (m.hatsVol !== undefined) this.hatsVol = m.hatsVol;
+        if (m.hatDecay !== undefined) this.hatDecay = m.hatDecay;
         this.arpOn = m.arpOn; this.arpMode = m.arpMode || 0; this.arpOct = m.arpOct || 2; this.loopOn = m.loopOn; this.loopPat = m.loopPat || 0; this.bpm = m.bpm;
       }
     };
@@ -242,6 +254,11 @@ class LichProcessor extends AudioWorkletProcessor {
         if (curStep !== this.lastStep) {
           this.lastStep = curStep;
           if (this.kickOn && (curStep % 4 === 0)) { this.kickPhase = 0.0; this.kickTime = 0.0; }
+          if (this.hatsOn) {
+            const isOpen = (curStep % 4 === 2);
+            this.hatEnv = isOpen ? 1.0 : 0.62;
+            this.hatCurDec = isOpen ? Math.max(0.06, this.hatDecay) : 0.032;
+          }
           this.onClockStep(curStep);
           this.port.postMessage({ type: 'step', step: curStep });
         }
@@ -332,8 +349,23 @@ class LichProcessor extends AudioWorkletProcessor {
 
       const panL = Math.min(1.2, Math.max(0.4, 1.0 - 0.5 * modPan));
       const panR = Math.min(1.2, Math.max(0.4, 1.0 + 0.5 * modPan));
-      outL[n] = Math.tanh(kickSig + (padL + leadL + polyL + dL) * panL);
-      outR[n] = Math.tanh(kickSig + (padR + leadR + polyR + dR) * panR);
+      let hatSig = 0.0;
+      if (this.playing && this.hatsOn && this.hatEnv > 0.0005) {
+        let metal = 0.0;
+        for (let h = 0; h < 6; h++) {
+          this.hatPhases[h] = (this.hatPhases[h] + this.hatRatios[h] * 14.0 / sampleRate) % 1.0;
+          metal += this.sampleSlot(0, true, this.hatPhases[h]); // Im(Phi) dello Slot 0
+        }
+        metal /= 6.0;
+        const hp = 0.86 * (this.hatHpPrevOut + metal - this.hatHpPrevIn);
+        this.hatHpPrevIn = metal;
+        this.hatHpPrevOut = hp;
+        hatSig = Math.tanh(hp * 2.8) * this.hatEnv * this.hatsVol;
+        this.hatEnv *= Math.exp(-1.0 / (this.hatCurDec * sampleRate));
+      }
+
+      outL[n] = Math.tanh(kickSig + hatSig + (padL + leadL + polyL + dL) * panL);
+      outR[n] = Math.tanh(kickSig + hatSig + (padR + leadR + polyR + dR) * panR);
     }
     return true;
   }
