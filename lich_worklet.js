@@ -14,9 +14,9 @@ class LichProcessor extends AudioWorkletProcessor {
     this.playing = true; this.holdOn = false;
     this.kickOn = false; this.kickVol = 0.75;
     this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1;
-    this.kickPhase = 0.0; this.kickTime = 1.0;
+    this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 1.0; this.kickLp = 0.0;
 
-    this.hatsOn = false; this.hatsVol = 0.40;
+    this.hatsOn = false; this.hatsVol = 0.12; this.hatGroove = 0;
     this.hatClosedDec = 0.026; this.hatOpenDec = 0.22; this.hatTone = 0.89;
     this.hatEnv = 0.0; this.hatCurDec = 0.026;
     this.hatPhases = new Float32Array(6);
@@ -89,6 +89,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.hatClosedDec !== undefined) this.hatClosedDec = m.hatClosedDec;
         if (m.hatOpenDec !== undefined) this.hatOpenDec = m.hatOpenDec;
         if (m.hatTone !== undefined) this.hatTone = m.hatTone;
+        if (m.hatGroove !== undefined) this.hatGroove = m.hatGroove;
         this.arpOn = m.arpOn; this.arpMode = m.arpMode || 0; this.arpOct = m.arpOct || 2;
         this.loopOn = m.loopOn; this.loopPat = m.loopPat || 0; this.bpm = m.bpm;
       }
@@ -196,11 +197,28 @@ class LichProcessor extends AudioWorkletProcessor {
         const curStep = (this.stepPos | 0) & 15;
         if (curStep !== this.lastStep) {
           this.lastStep = curStep;
-          if (this.kickOn && (curStep % 4 === 0)) { this.kickPhase = 0.0; this.kickTime = 0.0; }
+          if (this.kickOn && (curStep % 4 === 0)) { this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; }
           if (this.hatsOn) {
+            const g = this.hatGroove & 3;
             const isOpen = (curStep % 4 === 2);
-            this.hatEnv = isOpen ? 1.0 : 0.65;
-            this.hatCurDec = isOpen ? Math.max(0.05, this.hatOpenDec) : Math.max(0.012, this.hatClosedDec);
+            let trig = false, vel = 0.0;
+            if (g === 0) { // 16esimi morbidi + Open in levare
+              trig = true;
+              vel = isOpen ? 0.95 : ((curStep % 2 === 0) ? 0.36 : 0.22);
+            } else if (g === 1) { // Solo Open Hat in levare (Pulito)
+              trig = isOpen;
+              vel = 0.95;
+            } else if (g === 2) { // Groove Sincopato
+              const pat = new Array(0, 0.3, 0.95, 0.25, 0, 0.35, 0.95, 0, 0.25, 0.3, 0.95, 0.35, 0, 0.4, 0.95, 0.25);
+              vel = pat[curStep]; trig = vel > 0.01;
+            } else { // Accent Offbeat
+              trig = (curStep % 2 === 0);
+              vel = isOpen ? 0.95 : 0.32;
+            }
+            if (trig) {
+              this.hatEnv = vel;
+              this.hatCurDec = isOpen ? Math.max(0.05, this.hatOpenDec) : Math.max(0.010, this.hatClosedDec);
+            }
           }
           this.onClockStep(curStep);
           this.port.postMessage({ type: 'step', step: curStep });
@@ -253,7 +271,8 @@ class LichProcessor extends AudioWorkletProcessor {
         this.hatHp1In = rawMetal; this.hatHp1Out = hp1;
         const hp2 = alpha * (this.hatHp2Out + hp1 - this.hatHp2In);
         this.hatHp2In = hp1; this.hatHp2Out = hp2;
-        hatSig = Math.tanh(hp2 * 2.6) * this.hatEnv * this.hatsVol;
+        const hGain = this.hatsVol * this.hatsVol * 1.35;
+        hatSig = Math.tanh(hp2 * 1.4) * this.hatEnv * hGain;
         this.hatEnv *= Math.exp(-1.0 / (this.hatCurDec * sampleRate));
       }
 

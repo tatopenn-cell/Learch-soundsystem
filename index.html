@@ -43,7 +43,7 @@
     width:46px; height:46px; border-radius:50%;
     background: radial-gradient(circle at 35% 35%, #3f3f46, #18181b 70%);
     border:2px solid #52525b; box-shadow:0 4px 8px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.15);
-    position:relative; cursor:ns-resize; margin-bottom:5px;
+    position:relative; cursor:ns-resize; margin-bottom:5px; touch-action:none;
   }
   .knob::after {
     content:''; position:absolute; top:4px; left:50%; width:2.5px; height:14px;
@@ -59,7 +59,7 @@
   .mx-cell { height:22px; background:#1c1c20; border:1px solid #303036; border-radius:3px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:monospace; font-size:0.68rem; color:#52525b; }
   .mx-cell.pos { background:#78350f; border-color:#f59e0b; color:#fef3c7; box-shadow:0 0 8px rgba(245,158,11,0.45); }
   .mx-cell.neg { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 8px rgba(239,68,68,0.45); }
-  .keys { display:flex; gap:3px; height:68px; }
+  .keys { display:flex; gap:3px; height:68px; touch-action:none; }
   .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
   .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
   .key.active { background:#f59e0b !important; color:#09090b !important; }
@@ -171,7 +171,8 @@ const knobSpecs = [
   { id:'kpunch', grp:'mix',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
   { id:'kdec',   grp:'mix',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
   { id:'kdrv',   grp:'mix',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
-  { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:0.9, val:0.40, dec:2, wasm:false },
+  { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
+  { id:'hgroove',grp:'mix',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'hcdec',  grp:'mix',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
   { id:'hodec',  grp:'mix',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
   { id:'htone',  grp:'mix',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false },
@@ -211,16 +212,29 @@ knobSpecs.forEach(k => {
     val.textContent = state[k.id].toFixed(k.dec);
   };
   setAngle(); knobEls[k.id].refresh = setAngle;
-  dial.onmousedown = (e) => {
-    e.preventDefault();
-    const startY = e.clientY, startVal = state[k.id];
-    const onMove = (ev) => {
-      state[k.id] = Math.min(k.max, Math.max(k.min, startVal + ((startY - ev.clientY) / 140.0) * (k.max - k.min)));
+  const startDrag = (startY) => {
+    const startVal = state[k.id];
+    const updateVal = (curY) => {
+      state[k.id] = Math.min(k.max, Math.max(k.min, startVal + ((startY - curY) / 130.0) * (k.max - k.min)));
       setAngle(); onKnobChange(k.wasm);
     };
-    const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+    const onMouseMove = (ev) => updateVal(ev.clientY);
+    const onTouchMove = (ev) => { if (ev.touches.length > 0) { ev.preventDefault(); updateVal(ev.touches[0].clientY); } };
+    const onEnd = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onEnd);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', onEnd);
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onEnd);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
   };
+  dial.onmousedown = (e) => { e.preventDefault(); startDrag(e.clientY); };
+  dial.addEventListener('touchstart', (e) => { if (e.touches.length > 0) { e.preventDefault(); startDrag(e.touches[0].clientY); } }, { passive: false });
   dial.ondblclick = () => { state[k.id] = k.val; setAngle(); onKnobChange(k.wasm); };
 });
 const ledsDiv = document.getElementById('leds');
@@ -325,7 +339,7 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 
 function sendParamsToWorklet() {
   if (!node) return;
-  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
+  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv });
   node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
@@ -401,6 +415,9 @@ const kb = document.getElementById('keyboard'), keyMap = {};
 notes.forEach(([midi, name, key, black]) => {
   const d = document.createElement('div'); d.className = 'key' + (black ? ' black' : ''); d.id = 'k' + midi;
   d.innerHTML = `${name}<br><small>${key}</small>`; d.onmousedown = () => noteOn(midi); d.onmouseup = () => noteOff(midi); d.onmouseleave = () => noteOff(midi);
+  d.addEventListener('touchstart', (e) => { e.preventDefault(); noteOn(midi); }, { passive: false });
+  d.addEventListener('touchend', (e) => { e.preventDefault(); noteOff(midi); }, { passive: false });
+  d.addEventListener('touchcancel', () => noteOff(midi));
   kb.appendChild(d); keyMap[key.toLowerCase()] = midi;
 });
 function noteOn(m) { document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m}); }
