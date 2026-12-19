@@ -11,6 +11,7 @@ Real-time polyphonic web synthesizer powered by C++17 WebAssembly implementation
 ```math
 \(\Phi(z,s,a) = \sum_{k=0}^{\infty} \frac{z^{k}}{(a+k)^{s}}, \qquad \text{Li}_{s}(z) = z\,\Phi\)(z,s,1)
 ```
+* **Unique sonic signature:** The combination of analytic harmonic decay $(a+k)^{-s}$, orthogonal stereo projection ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$), and continuous complex-plane variations produces a harmonic spectrum that no traditional filter or geometric oscillator can reproduce.
 
 ### 1. Pure Analytic Synthesis (Zero Digital Aliasing)
 
