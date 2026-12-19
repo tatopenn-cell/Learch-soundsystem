@@ -1,4 +1,7 @@
-# ⚡ LICH SOUNDSYSTEM · Analytic 4-Engine Synthesizer
+# ⚡ Learch-SOUNDSYSTEM · Analytic 4-Engine Synthesizer
+
+<img width="301" height="487" alt="image" src="https://github.com/user-attachments/assets/68470d65-f567-4b90-8620-9965906931f0" />
+
 
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Learch-soundsystem/)
 
