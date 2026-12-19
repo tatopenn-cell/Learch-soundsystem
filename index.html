@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>LEARCH SOUNDSYSTEM — Analytic Synthesizer</title>
+<title>LICH SOUNDSYSTEM — Moog-Style Analytic Synthesizer</title>
 <style>
   * { box-sizing:border-box; }
   body { background:#09090b; color:#e4e4e7; font-family:'Helvetica Neue',Arial,sans-serif; max-width:920px; margin:16px auto; padding:0 12px; user-select:none; }
@@ -122,10 +122,10 @@
     <div class="mod-hdr">
       <span>909 KICK · 4-ENGINE MIXER · CLOCK</span>
       <span>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6)">SOFT 909</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2)">TEKNO PUNCH</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4)">HARD RAVE</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(39,85,4.2,2.6)">SUB RUMBLE</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6,0.20)">SOFT 909</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2,0.55)">TEKNO PUNCH</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4,0.85)">HARD RAVE</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(39,85,4.2,2.6,0.10)">SUB RUMBLE</button>
       </span>
     </div>
     <div class="knobs-grid" id="knobs-mix"></div>
@@ -162,13 +162,14 @@ const knobSpecs = [
   { id:'morph',  grp:'morph', lbl:'MORPH A↔B',  sub:'Interpola Φ(A→B)', min:0.0, max:1.0, val:0.0, dec:2, wasm:false },
   { id:'mxAmt',  grp:'morph', lbl:'MATRIX AMT', sub:'Profondità Mod', min:0.0, max:1.0, val:0.55, dec:2, wasm:false },
   { id:'r',      grp:'lerch', lbl:'RADIUS |z|', sub:'Eulero r·e^iθ', min:0.10, max:0.985, val:0.94, dec:3, wasm:true },
-  { id:'sr',     grp:'lerch', lbl:'RE(s) σ',    sub:'Pendenza (a+k)^-σ', min:0.60, max:4.00, val:1.35, dec:2, wasm:true },
-  { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-10.0, max:10.0, val:4.50, dec:2, wasm:true },
+  { id:'sr',     grp:'lerch', lbl:'RE(s) σ',    sub:'Pendenza (a+k)^-σ', min:0.60, max:16.00, val:1.35, dec:2, wasm:true },
+  { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-24.0, max:24.0, val:4.50, dec:2, wasm:true },
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
   { id:'kvol',   grp:'mix',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
   { id:'ksub',   grp:'mix',   lbl:'909 SUB f₀', sub:'Frequenza Hz', min:35, max:70, val:47, dec:0, wasm:false },
   { id:'kpunch', grp:'mix',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
+  { id:'katt',   grp:'mix',   lbl:'909 ATTACK', sub:'TR-8 Beater Click', min:0.00, max:1.00, val:0.45, dec:2, wasm:false },
   { id:'kdec',   grp:'mix',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
   { id:'kdrv',   grp:'mix',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
   { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
@@ -340,7 +341,7 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 function sendParamsToWorklet() {
   if (!node) return;
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
-  node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv });
+  node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt });
   node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }

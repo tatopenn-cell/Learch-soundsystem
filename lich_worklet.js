@@ -12,8 +12,8 @@ class LichProcessor extends AudioWorkletProcessor {
     this.attack = 0.025; this.release = 0.18; this.gain = 0.42;
 
     this.playing = true; this.holdOn = false;
-    this.kickOn = false; this.kickVol = 0.75;
-    this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1;
+    this.kickOn = false; this.kickVol = 0.75; this.smKickVol = 0.75; this.smPadVol = 0.28; this.smPolyVol = 0.24; this.smGain = 0.42; this.smEcho = 0.28; this.smHatsVol = 0.12; this.smHatTone = 0.89; this.smKSub = 47.0; this.smKPunch = 140.0; this.smKDecay = 7.8; this.smKDrive = 2.1; this.smKAttack = 0.45; this.smMatrixAmt = 0.55; this.synHpL = 0.0; this.synHpR = 0.0;
+    this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1; this.kAttack = 0.45;
     this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 1.0; this.kickLp = 0.0;
 
     this.hatsOn = false; this.hatsVol = 0.12; this.hatGroove = 0;
@@ -49,7 +49,11 @@ class LichProcessor extends AudioWorkletProcessor {
       const m = e.data;
       if (m.type === 'slotTable') {
         const s = m.slot & 3;
-        this.prevL[s].set(this.currL[s]); this.prevR[s].set(this.currR[s]);
+        const a = this.xfade[s], b = 1.0 - a;
+        for (let i = 0; i < this.N; i++) {
+          this.prevL[s][i] = b * this.prevL[s][i] + a * this.currL[s][i];
+          this.prevR[s][i] = b * this.prevR[s][i] + a * this.currR[s][i];
+        }
         this.currL[s].set(m.L); this.currR[s].set(m.R);
         this.xfade[s] = 0.0;
       } else if (m.type === 'noteOn') {
@@ -66,7 +70,7 @@ class LichProcessor extends AudioWorkletProcessor {
       } else if (m.type === 'env') {
         this.attack = Math.max(0.005, m.attack); this.release = Math.max(0.02, m.release); this.gain = m.gain;
       } else if (m.type === 'kickParams') {
-        this.kSub = m.kSub; this.kPunch = m.kPunch; this.kDecay = m.kDecay; this.kDrive = m.kDrive;
+        this.kSub = m.kSub; this.kPunch = m.kPunch; this.kDecay = m.kDecay; this.kDrive = m.kDrive; if (m.kAttack !== undefined) this.kAttack = m.kAttack;
       } else if (m.type === 'matrix') {
         if (m.grid) this.matrixGrid.set(m.grid);
         if (m.amount !== undefined) this.matrixAmt = m.amount;
@@ -190,7 +194,21 @@ class LichProcessor extends AudioWorkletProcessor {
     }
     const padFreqs = chordBanks[this.padChordMode & 3][cPick];
 
+    const smCoeff = 0.0025; // ~8ms smoothing continuo a 48 kHz
     for (let n = 0; n < len; n++) {
+      this.smKickVol += smCoeff * (this.kickVol - this.smKickVol);
+      this.smPadVol  += smCoeff * (this.padVol  - this.smPadVol);
+      this.smPolyVol += smCoeff * (this.polyVol - this.smPolyVol);
+      this.smGain    += smCoeff * (this.gain    - this.smGain);
+      this.smEcho      += smCoeff * (this.echoAmt   - this.smEcho);
+      this.smHatsVol   += smCoeff * (this.hatsVol   - this.smHatsVol);
+      this.smHatTone   += smCoeff * (this.hatTone   - this.smHatTone);
+      this.smKSub      += smCoeff * (this.kSub      - this.smKSub);
+      this.smKPunch    += smCoeff * (this.kPunch    - this.smKPunch);
+      this.smKDecay    += smCoeff * (this.kDecay    - this.smKDecay);
+      this.smKDrive    += smCoeff * (this.kDrive    - this.smKDrive);
+      this.smKAttack   += smCoeff * (this.kAttack   - this.smKAttack);
+      this.smMatrixAmt += smCoeff * (this.matrixAmt - this.smMatrixAmt);
       for (let s = 0; s < 4; s++) if (this.xfade[s] < 1.0) this.xfade[s] = Math.min(1.0, this.xfade[s] + xfStep);
 
       if (this.playing) {
@@ -237,7 +255,7 @@ class LichProcessor extends AudioWorkletProcessor {
       ];
       let modPitch = 0.0, modPan = 0.0, modPad = 0.0, modPoly = 0.0, modEcho = 0.0, modKick = 0.0;
       for (let r = 0; r < 8; r++) {
-        const sVal = srcs[r] * this.matrixAmt;
+        const sVal = srcs[r] * this.smMatrixAmt;
         modPitch += sVal * this.matrixGrid[r * 6 + 0]; modPan  += sVal * this.matrixGrid[r * 6 + 1];
         modPad   += sVal * this.matrixGrid[r * 6 + 2]; modPoly += sVal * this.matrixGrid[r * 6 + 3];
         modEcho  += sVal * this.matrixGrid[r * 6 + 4]; modKick += sVal * this.matrixGrid[r * 6 + 5];
@@ -245,13 +263,24 @@ class LichProcessor extends AudioWorkletProcessor {
 
       let kickSig = 0.0, sidechain = 1.0;
       if (this.playing && this.kickOn && this.kickTime < 0.42) {
-        const effPunch = Math.max(20.0, this.kPunch + 95.0 * modKick);
-        const effDrive = Math.max(0.8, this.kDrive + 1.6 * modKick);
-        const fk = this.kSub + effPunch * Math.exp(-this.kickTime * 42.0);
-        const ek = Math.min(1.0, this.kickTime / 0.002) * Math.exp(-this.kickTime * this.kDecay);
-        kickSig = Math.tanh(this.sampleSlot(0, false, this.kickPhase) * ek * effDrive) * this.kickVol;
+        const t = this.kickTime;
+        const effPunch = Math.max(20.0, this.smKPunch + 95.0 * modKick);
+        const effDrive = Math.max(0.8, this.smKDrive + 1.6 * modKick);
+        const att = this.smKAttack; // 0.0 (morbido) -> 1.0 (attacco secco TR-8)
+
+        // Tempo di salita inviluppo (da 8ms morbido a 0.6ms istantaneo) + click battente TR-8
+        const riseTime = 0.008 * (1.0 - 0.92 * att);
+        const snapPitch = effPunch * (0.45 * att) * Math.exp(-t * 150.0);
+        const fk = this.smKSub + effPunch * Math.exp(-t * 42.0) + snapPitch;
+        const ek = Math.min(1.0, t / Math.max(0.0005, riseTime)) * Math.exp(-t * this.smKDecay);
+
+        // Impulso transiente del battente TR-8 nei primi 4.5ms
+        const click = (t < 0.0045) ? (Math.sin(2.0 * Math.PI * 1350.0 * t) * Math.exp(-t * 850.0) * (0.42 * att)) : 0.0;
+        const body = this.sampleSlot(0, false, this.kickPhase) * ek;
+
+        kickSig = Math.tanh((body + click) * (effDrive * 0.72)) * Math.min(0.88, this.smKickVol * 1.15);
         this.kickPhase = (this.kickPhase + fk / sampleRate) % 1.0;
-        if (this.kickTime < 0.18) sidechain = 0.30 + 0.70 * (this.kickTime / 0.18);
+        if (t < 0.18) sidechain = 0.30 + 0.70 * (t / 0.18);
       }
       this.kickTime += 1.0 / sampleRate;
 
@@ -266,12 +295,12 @@ class LichProcessor extends AudioWorkletProcessor {
         this.hatSeed = (this.hatSeed * 1664525 + 1013904223) >>> 0;
         const white = ((this.hatSeed / 4294967296.0) * 2.0 - 1.0);
         const rawMetal = 0.65 * sqSum + 0.35 * white;
-        const alpha = Math.min(0.95, Math.max(0.75, this.hatTone));
+        const alpha = Math.min(0.95, Math.max(0.75, this.smHatTone));
         const hp1 = alpha * (this.hatHp1Out + rawMetal - this.hatHp1In);
         this.hatHp1In = rawMetal; this.hatHp1Out = hp1;
         const hp2 = alpha * (this.hatHp2Out + hp1 - this.hatHp2In);
         this.hatHp2In = hp1; this.hatHp2Out = hp2;
-        const hGain = this.hatsVol * this.hatsVol * 1.35;
+        const hGain = this.smHatsVol * this.smHatsVol * 1.35;
         hatSig = Math.tanh(hp2 * 1.4) * this.hatEnv * hGain;
         this.hatEnv *= Math.exp(-1.0 / (this.hatCurDec * sampleRate));
       }
@@ -285,8 +314,8 @@ class LichProcessor extends AudioWorkletProcessor {
           this.padPhases[v] = (this.padPhases[v] + (f * 0.9975) / sampleRate) % 1.0;
           this.padDetune[v] = (this.padDetune[v] + (f * 1.0025) / sampleRate) % 1.0;
         }
-        padL = (padL / 3.0) * Math.max(0, this.padVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
-        padR = (padR / 3.0) * Math.max(0, this.padVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
+        padL = (padL / 3.0) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
+        padR = (padR / 3.0) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
       }
 
       let leadL = 0.0, leadR = 0.0;
@@ -298,25 +327,40 @@ class LichProcessor extends AudioWorkletProcessor {
         leadR += this.sampleSlot(2, true, v.phase) * v.env;
         v.phase = (v.phase + (v.freq * (1.0 + 0.025 * modPitch)) / sampleRate) % 1.0;
       }
-      leadL *= this.gain * sidechain; leadR *= this.gain * sidechain;
+      leadL *= this.smGain * sidechain; leadR *= this.smGain * sidechain;
 
       let polyL = 0.0, polyR = 0.0;
       if (this.polyOn && this.polyEnv > 0.001) {
-        polyL = this.sampleSlot(3, false, this.polyPhase) * this.polyEnv * Math.max(0, this.polyVol + 0.25 * modPoly);
-        polyR = this.sampleSlot(3, true, this.polyPhase) * this.polyEnv * Math.max(0, this.polyVol + 0.25 * modPoly);
+        polyL = this.sampleSlot(3, false, this.polyPhase) * this.polyEnv * Math.max(0, this.smPolyVol + 0.25 * modPoly);
+        polyR = this.sampleSlot(3, true, this.polyPhase) * this.polyEnv * Math.max(0, this.smPolyVol + 0.25 * modPoly);
         this.polyPhase = (this.polyPhase + this.polyFreq / sampleRate) % 1.0;
         this.polyEnv *= this.polyDec;
       }
 
       const dL = this.delL[this.delIdx], dR = this.delR[this.delIdx];
-      this.delL[this.delIdx] = (leadL * 0.4 + polyL + padL * 0.3) * Math.max(0, Math.min(0.75, this.echoAmt + 0.3 * modEcho)) + dR * 0.44;
-      this.delR[this.delIdx] = (leadR * 0.4 + polyR + padR * 0.3) * Math.max(0, Math.min(0.75, this.echoAmt + 0.3 * modEcho)) + dL * 0.44;
+      this.delL[this.delIdx] = (leadL * 0.4 + polyL + padL * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dR * 0.44;
+      this.delR[this.delIdx] = (leadR * 0.4 + polyR + padR * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dL * 0.44;
       this.delIdx = (this.delIdx + 1) % this.delLen;
 
       const panL = Math.min(1.2, Math.max(0.4, 1.0 - 0.5 * modPan));
       const panR = Math.min(1.2, Math.max(0.4, 1.0 + 0.5 * modPan));
-      outL[n] = Math.tanh(kickSig + hatSig + (padL + leadL + polyL + dL) * panL);
-      outR[n] = Math.tanh(kickSig + hatSig + (padR + leadR + polyR + dR) * panR);
+
+      // 1. Filtra via i sub (<95Hz) dal bus synth così non si scontrano con la cassa
+      const rawSynL = (padL + leadL + polyL + dL) * panL;
+      const rawSynR = (padR + leadR + polyR + dR) * panR;
+      this.synHpL += 0.012 * (rawSynL - this.synHpL);
+      this.synHpR += 0.012 * (rawSynR - this.synHpR);
+      const cleanSynL = (rawSynL - this.synHpL) * 0.78;
+      const cleanSynR = (rawSynR - this.synHpR) * 0.78;
+
+      // 2. Somma pulita + Limiter lineare (zero intermodulazione tanh tra sub e armoniche)
+      const sumL = kickSig + (hatSig * 0.85) + cleanSynL;
+      const sumR = kickSig + (hatSig * 0.85) + cleanSynR;
+      const peak = Math.max(Math.abs(sumL), Math.abs(sumR));
+      const lim = (peak > 0.88) ? (0.88 + 0.08 * Math.tanh((peak - 0.88) * 4.0)) / peak : 1.0;
+
+      outL[n] = sumL * lim;
+      outR[n] = sumR * lim;
     }
     return true;
   }
