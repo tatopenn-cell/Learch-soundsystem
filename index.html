@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>LICH SOUNDSYSTEM — Moog-Style Analytic Synthesizer</title>
+<style>
+  * { box-sizing:border-box; }
+  body { background:#09090b; color:#e4e4e7; font-family:'Helvetica Neue',Arial,sans-serif; max-width:920px; margin:16px auto; padding:0 12px; user-select:none; }
+  .chassis {
+    background: linear-gradient(180deg, #1c1c1f 0%, #121214 100%);
+    border-top: 2px solid #2e2e32; border-bottom: 3px solid #050506;
+    border-left: 14px solid #4a2c18; border-right: 14px solid #4a2c18;
+    border-radius: 6px; padding: 14px 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .topbar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #27272a; padding-bottom:10px; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
+  .brand { font-size:1.15rem; font-weight:800; letter-spacing:3px; color:#f4f4f5; }
+  .brand span { color:#f59e0b; font-weight:400; font-size:0.82rem; letter-spacing:1.5px; margin-left:8px; }
+  .controls-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  button.hw {
+    background:#27272a; color:#d4d4d8; border:1px solid #3f3f46; border-bottom:2px solid #09090b;
+    padding:7px 11px; border-radius:3px; font-size:0.72rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; cursor:pointer;
+  }
+  button.hw.pwr { background:#14532d; border-color:#22c55e; color:#dcfce7; }
+  button.hw.on { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 10px rgba(239,68,68,0.45); }
+  button.hw.play-on { background:#78350f; border-color:#f59e0b; color:#fef3c7; box-shadow:0 0 10px rgba(245,158,11,0.4); }
+  .module { background:#141416; border:1px solid #27272a; border-radius:4px; padding:10px 12px; margin-bottom:10px; }
+  .mod-hdr { font-size:0.66rem; font-weight:800; letter-spacing:2px; color:#a1a1aa; text-transform:uppercase; border-bottom:1px solid #222225; padding-bottom:4px; margin-bottom:10px; display:flex; justify-content:space-between; }
+  .formula-crt {
+    background:#060a07; border:1px solid #1a2e22; border-radius:4px; padding:8px 12px;
+    font-family:'Courier New',monospace; font-size:0.84rem; line-height:1.55; color:#4ade80;
+    text-shadow:0 0 6px rgba(74,222,128,0.35);
+  }
+  .formula-crt b { color:#fbbf24; font-weight:700; }
+  .scope-row { display:grid; grid-template-columns:1fr 340px; gap:12px; align-items:center; }
+  canvas { width:100%; height:118px; background:#050806; border:1px solid #1f2922; border-radius:4px; display:block; }
+  .leds { display:grid; grid-template-columns:repeat(16,1fr); gap:4px; margin-top:8px; }
+  .led { height:6px; background:#27272a; border-radius:2px; }
+  .led.on { background:#ef4444; box-shadow:0 0 8px #ef4444; }
+  .knobs-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); gap:10px; text-align:center; }
+  .knob-wrap { display:flex; flex-direction:column; align-items:center; }
+  .knob {
+    width:46px; height:46px; border-radius:50%;
+    background: radial-gradient(circle at 35% 35%, #3f3f46, #18181b 70%);
+    border:2px solid #52525b; box-shadow:0 4px 8px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.15);
+    position:relative; cursor:ns-resize; margin-bottom:5px;
+  }
+  .knob::after {
+    content:''; position:absolute; top:4px; left:50%; width:2.5px; height:14px;
+    background:#f4f4f5; transform:translateX(-50%); border-radius:2px;
+  }
+  .k-lbl { font-size:0.65rem; font-weight:700; letter-spacing:0.8px; color:#d4d4d8; text-transform:uppercase; }
+  .k-sub { font-size:0.6rem; color:#71717a; margin-top:1px; }
+  .k-val { font-size:0.68rem; font-family:monospace; color:#f59e0b; margin-top:2px; }
+  .mx-wrap { display:grid; grid-template-columns:190px 1fr; gap:14px; align-items:center; min-height:132px; }
+  .mx-grid { display:grid; grid-template-columns:86px repeat(6, 1fr); gap:4px; align-items:center; font-size:0.62rem; font-weight:700; letter-spacing:0.6px; }
+  .mx-hdr { color:#a1a1aa; text-align:center; padding:3px 0; border-bottom:1px solid #27272a; }
+  .mx-src { color:#d4d4d8; text-align:right; padding-right:6px; }
+  .mx-cell { height:22px; background:#1c1c20; border:1px solid #303036; border-radius:3px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:monospace; font-size:0.68rem; color:#52525b; }
+  .mx-cell.pos { background:#78350f; border-color:#f59e0b; color:#fef3c7; box-shadow:0 0 8px rgba(245,158,11,0.45); }
+  .mx-cell.neg { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 8px rgba(239,68,68,0.45); }
+  .keys { display:flex; gap:3px; height:68px; }
+  .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
+  .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
+  .key.active { background:#f59e0b !important; color:#09090b !important; }
+</style>
+</head>
+<body>
+<div class="chassis">
+  <div class="topbar">
+    <div class="brand">LICH SOUNDSYSTEM <span>MODEL Φ(z,s,a) · ANALYTIC SYNTHESIZER</span></div>
+    <div class="controls-bar">
+      <button id="startBtn" class="hw pwr">POWER ON</button>
+      <button id="playBtn" class="hw play-on">PLAY / STOP</button>
+      <button id="kickBtn" class="hw">909 KICK</button>
+      <button id="padBtn" class="hw">PAD Φ</button>
+      <button id="polyBtn" class="hw">POLYLOG Li<sub>s</sub></button>
+      <button id="arpBtn" class="hw">ARP</button>
+      <button id="holdBtn" class="hw">HOLD</button>
+      <button id="loopBtn" class="hw">ACID SEQ</button>
+    </div>
+  </div>
+
+  <div class="module">
+    <div class="mod-hdr"><span>ANALYTIC ENGINE MONITOR · LERCH &amp; EULER</span><span>48 kHz / WASM C++17</span></div>
+    <div class="scope-row">
+      <div class="formula-crt" id="formulaBox"></div>
+      <canvas id="scope" width="340" height="118"></canvas>
+    </div>
+    <div class="leds" id="leds"></div>
+  </div>
+
+  <div class="module">
+    <div class="mod-hdr">
+      <span>OSCILLATOR Φ(r·e<sup>iθ</sup>, σ+iτ, a) — COMPLEX PLANE</span>
+      <span>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.975,1.20,7.0,1.6,0.8)">ACID 303</button>
+      </span>
+    </div>
+    <div class="knobs-grid" id="knobs-lerch"></div>
+  </div>
+
+  <div class="module">
+    <div class="mod-hdr">
+      <span>POLYBRUTE MODULATION MATRIX &amp; MORPH A ↔ B</span>
+      <span>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" id="storeABtn">STORE A</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" id="storeBBtn">STORE B</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" id="clearMxBtn">CLEAR MATRIX</button>
+      </span>
+    </div>
+    <div class="mx-wrap">
+      <div class="knobs-grid" id="knobs-morph" style="grid-template-columns:1fr 1fr"></div>
+      <div class="mx-grid" id="matrixGrid"></div>
+    </div>
+  </div>
+
+  <div class="module">
+    <div class="mod-hdr">
+      <span>909 KICK · 4-ENGINE MIXER · CLOCK</span>
+      <span>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6)">SOFT 909</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2)">TEKNO PUNCH</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4)">HARD RAVE</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(39,85,4.2,2.6)">SUB RUMBLE</button>
+      </span>
+    </div>
+    <div class="knobs-grid" id="knobs-mix"></div>
+  </div>
+
+  <div class="module" style="margin-bottom:10px">
+    <div class="mod-hdr"><span>POLYLOG Li<sub>s</sub>(z) &amp; ACID SEQUENCER PRESETS</span><span>INSTANT SWITCH</span></div>
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700">POLYLOG Li<sub>s</sub>:</span>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setPolyPreset(0.94,1.6,5.5,1,2)">GLASS BELLS</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setPolyPreset(0.98,1.15,8.5,2,3)">PRIME SPARK</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setPolyPreset(0.86,2.1,2.5,0,2)">EULER CHIME</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setPolyPreset(0.91,1.4,-6.5,3,1)">DARK Li</button>
+      </div>
+      <div class="row">
+        <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700">ACID SEQ:</span>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setLoopPat(0)">DM CLASSIC</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setLoopPat(1)">ROLLING</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setLoopPat(2)">SCREAMER</button>
+        <button class="hw" style="padding:3px 7px;font-size:0.63rem" onclick="setLoopPat(3)">PHRYGIAN</button>
+      </div>
+    </div>
+  </div>
+  <div class="keys" id="keyboard"></div>
+</div>
+<script src="lich_engine.js"></script>
+<script>
+let ctx, node, N = 1024;
+let playing = true, holdOn = false, kickOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0;
+let wasmDirty = false, wasmBusy = false;
+
+const knobSpecs = [
+  { id:'morph',  grp:'morph', lbl:'MORPH A↔B',  sub:'Interpola Φ(A→B)', min:0.0, max:1.0, val:0.0, dec:2, wasm:false },
+  { id:'mxAmt',  grp:'morph', lbl:'MATRIX AMT', sub:'Profondità Mod', min:0.0, max:1.0, val:0.55, dec:2, wasm:false },
+  { id:'r',      grp:'lerch', lbl:'RADIUS |z|', sub:'Eulero r·e^iθ', min:0.10, max:0.985, val:0.94, dec:3, wasm:true },
+  { id:'sr',     grp:'lerch', lbl:'RE(s) σ',    sub:'Pendenza (a+k)^-σ', min:0.60, max:4.00, val:1.35, dec:2, wasm:true },
+  { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-10.0, max:10.0, val:4.50, dec:2, wasm:true },
+  { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
+  { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
+  { id:'kvol',   grp:'mix',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
+  { id:'ksub',   grp:'mix',   lbl:'909 SUB f₀', sub:'Frequenza Hz', min:35, max:70, val:47, dec:0, wasm:false },
+  { id:'kpunch', grp:'mix',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
+  { id:'kdec',   grp:'mix',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
+  { id:'kdrv',   grp:'mix',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
+  { id:'padvol', grp:'mix',   lbl:'PAD Φ',      sub:'Slot 1 Vol', min:0.0, max:0.6, val:0.28, dec:2, wasm:false },
+  { id:'padTone',grp:'mix',   lbl:'PAD TIMBRE', sub:'0:Org 1:Chr 2:Str 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
+  { id:'padCh',  grp:'mix',   lbl:'PAD CHORDS', sub:'0:Dm 1:Phr 2:arg(Φ) 3:ℙ', min:0, max:3, val:0, dec:0, wasm:false },
+  { id:'padMet', grp:'mix',   lbl:'PAD METRIC', sub:'0:2Bar 1:1Bar 2:3/4 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
+  { id:'polyvol',grp:'mix',   lbl:'POLYLOG Li', sub:'Slot 3 Vol', min:0.0, max:0.6, val:0.24, dec:2, wasm:false },
+  { id:'polyMode',grp:'mix',  lbl:'POLY FORMULA',sub:'0:Eul 1:Li 2:ℙ 3:ζ', min:0, max:3, val:1, dec:0, wasm:false },
+  { id:'polyOct',grp:'mix',   lbl:'POLY OCTAVES',sub:'Estensione 1..3', min:1, max:3, val:2, dec:0, wasm:false },
+  { id:'polyDiv',grp:'mix',   lbl:'POLY METRIC', sub:'0:1/4 1:3/16 2:1/8 3:5/16 4:1/16', min:0, max:4, val:2, dec:0, wasm:false },
+  { id:'polyDec',grp:'mix',   lbl:'POLY DECAY',  sub:'Coda Cristalli', min:0.9985, max:0.9999, val:0.99965, dec:4, wasm:false },
+  { id:'gain',   grp:'mix',   lbl:'LEAD/ACID',  sub:'Slot 2 Vol', min:0.10, max:0.80, val:0.42, dec:2, wasm:false },
+  { id:'arpMode',grp:'mix',   lbl:'ARP FORMULA',sub:'0:Eul 1:Φ 2:ℙ 3:ζ', min:0, max:3, val:1, dec:0, wasm:false },
+  { id:'arpOct', grp:'mix',   lbl:'ARP OCTAVES',sub:'Estensione 1..3', min:1, max:3, val:2, dec:0, wasm:false },
+  { id:'echo',   grp:'mix',   lbl:'PING-PONG',  sub:'Dub Delay', min:0.0, max:0.65, val:0.28, dec:2, wasm:false },
+  { id:'bpm',    grp:'mix',   lbl:'TEMPO BPM',  sub:'Master Clock', min:100, max:175, val:140, dec:0, wasm:false },
+  { id:'att',    grp:'mix',   lbl:'ATTACK',     sub:'Env Salita (s)', min:0.01, max:0.50, val:0.025, dec:3, wasm:false },
+  { id:'rel',    grp:'mix',   lbl:'RELEASE',    sub:'Env Coda (s)', min:0.03, max:1.50, val:0.18, dec:2, wasm:false }
+];
+
+const state = {}, knobEls = {};
+knobSpecs.forEach(k => {
+  state[k.id] = k.val;
+  const host = document.getElementById('knobs-' + k.grp);
+  if (!host) return;
+  const wrap = document.createElement('div'); wrap.className = 'knob-wrap';
+  const dial = document.createElement('div'); dial.className = 'knob';
+  const lbl = document.createElement('div'); lbl.className = 'k-lbl'; lbl.textContent = k.lbl;
+  const sub = document.createElement('div'); sub.className = 'k-sub'; sub.textContent = k.sub;
+  const val = document.createElement('div'); val.className = 'k-val'; val.textContent = k.val.toFixed(k.dec);
+  wrap.append(dial, lbl, sub, val); host.appendChild(wrap);
+  knobEls[k.id] = { dial, val, spec: k };
+  const setAngle = () => {
+    const norm = (state[k.id] - k.min) / (k.max - k.min);
+    dial.style.transform = `rotate(${-135 + norm * 270}deg)`;
+    val.textContent = state[k.id].toFixed(k.dec);
+  };
+  setAngle(); knobEls[k.id].refresh = setAngle;
+  dial.onmousedown = (e) => {
+    e.preventDefault();
+    const startY = e.clientY, startVal = state[k.id];
+    const onMove = (ev) => {
+      state[k.id] = Math.min(k.max, Math.max(k.min, startVal + ((startY - ev.clientY) / 140.0) * (k.max - k.min)));
+      setAngle(); onKnobChange(k.wasm);
+    };
+    const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+  };
+  dial.ondblclick = () => { state[k.id] = k.val; setAngle(); onKnobChange(k.wasm); };
+});
+const ledsDiv = document.getElementById('leds');
+for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'led'; d.id = 'led' + i; ledsDiv.appendChild(d); }
+
+let morphA = { r:0.74, sr:2.10, si:1.20, ar:1.50, ai:0.15 };
+let morphB = { r:0.985, sr:1.15, si:8.20, ar:1.25, ai:0.85 };
+const mxState = new Float32Array(48);
+
+function captureMorph(slot, btn) {
+  const snap = { r:state.r, sr:state.sr, si:state.si, ar:state.ar, ai:state.ai };
+  if (slot === 'A') { morphA = snap; state.morph = 0.0; } else { morphB = snap; state.morph = 1.0; }
+  lastMorph = state.morph;
+  if (knobEls['morph']) knobEls['morph'].refresh();
+  if (btn) { const old = btn.textContent; btn.textContent = 'SAVED ' + slot; setTimeout(() => btn.textContent = old, 700); }
+}
+
+const btnA = document.getElementById('storeABtn');
+const btnB = document.getElementById('storeBBtn');
+if (btnA) btnA.onclick = (ev) => { ev.stopPropagation(); captureMorph('A', btnA); };
+if (btnB) btnB.onclick = (ev) => { ev.stopPropagation(); captureMorph('B', btnB); };
+
+function applyMorph() {
+  const m = state.morph;
+  ['r','sr','si','ar','ai'].forEach(k => {
+    state[k] = morphA[k] + (morphB[k] - morphA[k]) * m;
+    if (knobEls[k]) knobEls[k].refresh();
+  });
+}
+
+const mxDiv = document.getElementById('matrixGrid');
+const mxCols = ['', 'PITCH', 'PAN L/R', 'PAD VOL', 'POLY VOL', 'ECHO DUB', '909 KICK'];
+const mxRows = ['LFO 1 (SINE)', 'LFO 2 (SYNC)', '909 KICK ENV', '16-STEP SEQ', 'Re Φ(z,s,a)', 'Im Φ(z,s,a)', '|Φ| MODULUS', 'arg Φ PHASE'];
+mxCols.forEach(c => { const h = document.createElement('div'); h.className = 'mx-hdr'; h.textContent = c; mxDiv.appendChild(h); });
+const mxCellEls = [];
+for (let r = 0; r < 8; r++) {
+  const sRow = document.createElement('div'); sRow.className = 'mx-src';
+  if (r >= 4) sRow.style.color = '#fbbf24';
+  sRow.textContent = mxRows[r]; mxDiv.appendChild(sRow);
+  for (let c = 0; c < 6; c++) {
+    const idx = r * 6 + c;
+    const cell = document.createElement('div'); cell.className = 'mx-cell';
+    const renderCell = () => {
+      const v = mxState[idx];
+      cell.classList.toggle('pos', v > 0.1);
+      cell.classList.toggle('neg', v < -0.1);
+      cell.textContent = v > 0.1 ? '+' : (v < -0.1 ? '−' : '·');
+    };
+    renderCell();
+    cell.onclick = (ev) => {
+      if (ev.shiftKey) mxState[idx] = (mxState[idx] < -0.1) ? 0.0 : -0.85;
+      else mxState[idx] = (Math.abs(mxState[idx]) > 0.1) ? 0.0 : 0.85;
+      renderCell(); sendMatrix();
+    };
+    cell.oncontextmenu = (ev) => { ev.preventDefault(); mxState[idx] = (mxState[idx] < -0.1) ? 0.0 : -0.85; renderCell(); sendMatrix(); };
+    mxDiv.appendChild(cell); mxCellEls.push(renderCell);
+  }
+}
+const clearBtn = document.getElementById('clearMxBtn');
+if (clearBtn) clearBtn.onclick = (ev) => { ev.stopPropagation(); mxState.fill(0); mxCellEls.forEach(fn => fn()); sendMatrix(); };
+
+function updateFormulaBox() {
+  const r = state.r.toFixed(3), sr = state.sr.toFixed(2), si = state.si;
+  const siStr = (si >= 0 ? '+ ' + si.toFixed(2) : '- ' + Math.abs(si).toFixed(2)) + 'i';
+  const ar = state.ar.toFixed(2), ai = state.ai;
+  const aiStr = Math.abs(ai) < 0.005 ? '' : (ai > 0 ? ' + ' + ai.toFixed(2) + 'i' : ' - ' + Math.abs(ai).toFixed(2) + 'i');
+  const padNames = ['0·WARM ORGAN','1·DEEP CHOIR','2·GLASS STRINGS','3·DARK DRONE'];
+  const chNames = new Array('Dm9↔Bb','PHRYGIAN','arg(Φ) PHASE','PRIME ℙ');
+  const metNames = ['2 BARS','1 BAR','3/4 POLI','DRONE'];
+  const pModes = new Array('0·EULER','1·arg(Li_s)','2·PRIME ℙ','3·HURWITZ');
+  const pDivs = ['1/4','3/16','1/8','5/16','1/16'];
+  const aModes = new Array('0·EULER','1·arg(Φ)','2·PRIME ℙ','3·HURWITZ');
+  document.getElementById('formulaBox').innerHTML = `
+    <div>LERCH: Φ(<b>${r}·e<sup>iθ</sup></b>, <b>${sr} ${siStr}</b>, <b>${ar}${aiStr}</b>) = ∑<sub>k=0..∞</sub> (<b>${r}</b>e<sup>iθ</sup>)<sup>k</sup> (<b>${ar}${aiStr}</b>+k)<sup>−(${sr} ${siStr})</sup></div>
+    <div>EULER &amp; PRIMES (p∈ℙ): z = <b>${r}</b>(cosθ + i·sinθ) &nbsp;|&nbsp; ζ(<b>${sr} ${siStr}</b>) = <b>∏<sub>p∈{2,3,5,7,11…}</sub> (1 − p<sup>−s</sup>)<sup>−1</sup></b></div>
+    <div>PAD Φ: <b>${padNames[Math.round(state.padTone)]}</b> · CHORDS: <b>${chNames[Math.round(state.padCh)]}</b> · METRIC: <b>${metNames[Math.round(state.padMet)]}</b></div>
+    <div>POLYLOG Li<sub>s</sub>: <b>${pModes[Math.round(state.polyMode)]}</b> · METRIC: <b>${pDivs[Math.round(state.polyDiv)]}</b> &nbsp;|&nbsp; ARP: <b>${aModes[Math.round(state.arpMode)]}</b></div>
+  `;
+}
+function drawScope(L, R) {
+  const c = document.getElementById('scope'), g = c.getContext('2d');
+  g.fillStyle = '#050806'; g.fillRect(0, 0, c.width, c.height);
+  new Array(['#4ade80', L], ['#fbbf24', R]).forEach(pair => {
+    g.strokeStyle = pair[0]; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i < N; i += 2) {
+      const x = (i / N) * c.width, y = (0.5 - 0.44 * pair[1][i]) * c.height;
+      i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    g.stroke();
+  });
+}
+
+function pushSlotToWorklet(slot) {
+  if (!node) return;
+  const pL = Module._get_slot_L_ptr(slot), pR = Module._get_slot_R_ptr(slot);
+  const L = new Float32Array(Module.HEAPF32.buffer, pL, N), R = new Float32Array(Module.HEAPF32.buffer, pR, N);
+  node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R) });
+  if (slot === 2) drawScope(L, R);
+}
+
+function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: Array.from(mxState), amount: state.mxAmt }); }
+
+function sendParamsToWorklet() {
+  if (!node) return;
+  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
+  node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
+  node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
+}
+
+function runWasmLead() {
+  if (!Module._compute_slot) return;
+  Module._compute_slot(2, 0, state.r, state.sr, state.si, state.ar, state.ai);
+  const pL = Module._get_slot_L_ptr(2), pR = Module._get_slot_R_ptr(2);
+  drawScope(new Float32Array(Module.HEAPF32.buffer, pL, N), new Float32Array(Module.HEAPF32.buffer, pR, N));
+  pushSlotToWorklet(2);
+}
+
+function scheduleWasm() {
+  wasmDirty = true; if (wasmBusy) return; wasmBusy = true;
+  setTimeout(() => { wasmBusy = false; if (wasmDirty) { wasmDirty = false; runWasmLead(); } }, 35);
+}
+
+let lastPadTone = -1;
+function updatePadWasm() {
+  const t = Math.round(state.padTone);
+  if (t === lastPadTone || !Module._compute_slot) return;
+  lastPadTone = t;
+  const presets = new Array([0.85,2.1,1.5,1.7,0.3], [0.91,1.7,3.8,1.3,-0.4], [0.95,1.4,6.2,1.9,0.6], [0.76,2.5,-2.0,1.1,0.0]);
+  const p = presets[t & 3];
+  Module._compute_slot(1, 0, p[0], p[1], p[2], p[3], p[4]); pushSlotToWorklet(1);
+}
+
+let lastMorph = 0.0;
+function onKnobChange(isWasm) {
+  if (Math.abs(state.morph - lastMorph) > 1e-4) { lastMorph = state.morph; applyMorph(); isWasm = true; }
+  updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
+  if (isWasm) scheduleWasm();
+}
+
+function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai }); ['r','sr','si','ar','ai'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(true); }
+function setKickPreset(ksub, kpunch, kdec, kdrv) { Object.assign(state, { ksub, kpunch, kdec, kdrv }); ['ksub','kpunch','kdec','kdrv'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
+function setPolyPreset(pr, psr, psi, polyMode, polyOct) { Object.assign(state, { polyMode, polyOct }); ['polyMode','polyOct'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); if (Module._compute_slot) { Module._compute_slot(3, 1, pr, psr, psi, 1.0, 0.0); pushSlotToWorklet(3); } onKnobChange(false); }
+function setLoopPat(p) { loopPat = p; if (!loopOn) { loopOn = true; document.getElementById('loopBtn').classList.add('on'); } sendParamsToWorklet(); }
+
+const playBtn = document.getElementById('playBtn');
+playBtn.onclick = () => { playing = !playing; playBtn.classList.toggle('play-on', playing); if (!playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.remove('on'); sendParamsToWorklet(); };
+
+function toggleBtn(id, getter, setter) {
+  document.getElementById(id).onclick = (e) => { e.stopPropagation(); setter(!getter()); document.getElementById(id).classList.toggle('on', getter()); sendParamsToWorklet(); };
+}
+toggleBtn('holdBtn', () => holdOn, v => holdOn = v); toggleBtn('kickBtn', () => kickOn, v => kickOn = v);
+toggleBtn('padBtn', () => padOn, v => padOn = v); toggleBtn('polyBtn', () => polyOn, v => polyOn = v);
+toggleBtn('arpBtn', () => arpOn, v => arpOn = v); toggleBtn('loopBtn', () => loopOn, v => loopOn = v);
+
+updateFormulaBox();
+Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(); };
+
+document.getElementById('startBtn').onclick = async () => {
+  if (!ctx) {
+    ctx = new AudioContext({ sampleRate: 48000 });
+    await ctx.audioWorklet.addModule('lich_worklet.js');
+    node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
+    node.connect(ctx.destination);
+    node.port.onmessage = e => { if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
+    Module._compute_slot(0, 0, 0.35, 3.4, 0.0, 1.0, 0.0); pushSlotToWorklet(0);
+    Module._compute_slot(1, 0, 0.85, 2.1, 1.5, 1.7, 0.3); pushSlotToWorklet(1);
+    Module._compute_slot(3, 1, 0.94, 1.6, 5.5, 1.0, 0.0); pushSlotToWorklet(3);
+    runWasmLead(); sendParamsToWorklet(); sendMatrix();
+  }
+  await ctx.resume();
+  document.getElementById('startBtn').textContent = 'ONLINE · 48kHz';
+};
+
+const notes = new Array([60,'C4','A',0],[61,'C#','W',1],[62,'D4','S',0],[63,'D#','E',1],[64,'E4','D',0],[65,'F4','F',0],[66,'F#','T',1],[67,'G4','G',0],[68,'G#','Y',1],[69,'A4','H',0],[70,'A#','U',1],[71,'B4','J',0],[72,'C5','K',0]);
+const kb = document.getElementById('keyboard'), keyMap = {};
+notes.forEach(([midi, name, key, black]) => {
+  const d = document.createElement('div'); d.className = 'key' + (black ? ' black' : ''); d.id = 'k' + midi;
+  d.innerHTML = `${name}<br><small>${key}</small>`; d.onmousedown = () => noteOn(midi); d.onmouseup = () => noteOff(midi); d.onmouseleave = () => noteOff(midi);
+  kb.appendChild(d); keyMap[key.toLowerCase()] = midi;
+});
+function noteOn(m) { document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m}); }
+function noteOff(m) { document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); }
+window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
+window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
+</script>
+</body>
+</html>
