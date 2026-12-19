@@ -73,6 +73,7 @@
       <button id="startBtn" class="hw pwr">POWER ON</button>
       <button id="playBtn" class="hw play-on">PLAY / STOP</button>
       <button id="kickBtn" class="hw">909 KICK</button>
+      <button id="hatsBtn" class="hw">909 HATS</button>
       <button id="padBtn" class="hw">PAD Φ</button>
       <button id="polyBtn" class="hw">POLYLOG Li<sub>s</sub></button>
       <button id="arpBtn" class="hw">ARP</button>
@@ -154,7 +155,7 @@
 <script src="lich_engine.js"></script>
 <script>
 let ctx, node, N = 1024;
-let playing = true, holdOn = false, kickOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0;
+let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0;
 let wasmDirty = false, wasmBusy = false;
 
 const knobSpecs = [
@@ -170,6 +171,8 @@ const knobSpecs = [
   { id:'kpunch', grp:'mix',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
   { id:'kdec',   grp:'mix',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
   { id:'kdrv',   grp:'mix',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
+  { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Closed + Open Hat', min:0.0, max:0.8, val:0.35, dec:2, wasm:false },
+  { id:'hdec',   grp:'mix',   lbl:'HAT OPEN (s)',sub:'Coda Open Hat', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
   { id:'padvol', grp:'mix',   lbl:'PAD Φ',      sub:'Slot 1 Vol', min:0.0, max:0.6, val:0.28, dec:2, wasm:false },
   { id:'padTone',grp:'mix',   lbl:'PAD TIMBRE', sub:'0:Org 1:Chr 2:Str 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'padCh',  grp:'mix',   lbl:'PAD CHORDS', sub:'0:Dm 1:Phr 2:arg(Φ) 3:ℙ', min:0, max:3, val:0, dec:0, wasm:false },
@@ -320,7 +323,7 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 
 function sendParamsToWorklet() {
   if (!node) return;
-  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
+  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), loopOn, loopPat, bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv });
   node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
@@ -368,6 +371,7 @@ function toggleBtn(id, getter, setter) {
   document.getElementById(id).onclick = (e) => { e.stopPropagation(); setter(!getter()); document.getElementById(id).classList.toggle('on', getter()); sendParamsToWorklet(); };
 }
 toggleBtn('holdBtn', () => holdOn, v => holdOn = v); toggleBtn('kickBtn', () => kickOn, v => kickOn = v);
+toggleBtn('hatsBtn', () => hatsOn, v => hatsOn = v);
 toggleBtn('padBtn', () => padOn, v => padOn = v); toggleBtn('polyBtn', () => polyOn, v => polyOn = v);
 toggleBtn('arpBtn', () => arpOn, v => arpOn = v); toggleBtn('loopBtn', () => loopOn, v => loopOn = v);
 
