@@ -12,7 +12,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.attack = 0.025; this.release = 0.18; this.gain = 0.42;
 
     this.playing = true; this.holdOn = false;
-    this.kickOn = false; this.kickVol = 0.75; this.smKickVol = 0.75; this.smPadVol = 0.28; this.smPolyVol = 0.24; this.smGain = 0.42; this.smEcho = 0.28; this.smHatsVol = 0.12; this.smHatTone = 0.89; this.smKSub = 47.0; this.smKPunch = 140.0; this.smKDecay = 7.8; this.smKDrive = 2.1; this.smKAttack = 0.45; this.smMatrixAmt = 0.55; this.synHpL = 0.0; this.synHpR = 0.0;
+    this.kickOn = false; this.kickVol = 0.75; this.smKickVol = 0.75; this.smPadVol = 0.52; this.smPolyVol = 0.18; this.smGain = 0.26; this.smEcho = 0.28; this.smHatsVol = 0.12; this.smHatTone = 0.89; this.smKSub = 47.0; this.smKPunch = 140.0; this.smKDecay = 7.8; this.smKDrive = 2.1; this.smKAttack = 0.45; this.smMatrixAmt = 0.55; this.synHpL = 0.0; this.synHpR = 0.0;
     this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1; this.kAttack = 0.45;
     this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 1.0; this.kickLp = 0.0;
 
@@ -26,7 +26,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.hatHp2In = 0.0; this.hatHp2Out = 0.0;
 
     this.padOn = false; this.padChordMode = 0; this.padMetric = 0; this.padStep = 0; this.padVol = 0.28;
-    this.padPhases = [0.0, 0.2, 0.4]; this.padDetune = [0.1, 0.3, 0.5]; this.barCount = 0;
+    this.padVoices = 8.0; this.smPadVoices = 8.0; this.padLpL = 0.0; this.padLpR = 0.0; this.choirRatios = Float32Array.from({length:256}, () => 1.0); this.choirWeights = Float32Array.from({length:256}, (_,v) => Math.pow(1+0.18*v, -0.55)); this.padCurFreqs = Float32Array.from({length:256}, () => 130.81); this.padPhases = Float32Array.from({length:256}, (_,i) => (i*0.618034)%1); this.padDetune = Float32Array.from({length:256}, (_,i) => (i*0.381966)%1); this.barCount = 0;
 
     this.polyOn = false; this.polyMode = 1; this.polyOct = 2; this.polyDiv = 2;
     this.polyDec = 0.99965; this.polyIdx = 0; this.polyVol = 0.24;
@@ -74,8 +74,8 @@ class LichProcessor extends AudioWorkletProcessor {
       } else if (m.type === 'matrix') {
         if (m.grid) this.matrixGrid.set(m.grid);
         if (m.amount !== undefined) this.matrixAmt = m.amount;
-      } else if (m.type === 'layers') {
-        this.padOn = m.padOn; this.padChordMode = m.padChordMode || 0; this.padMetric = m.padMetric || 0; this.padVol = m.padVol;
+      } else if (m.type === 'choirRatios' && m.ratios) { this.choirRatios.set(m.ratios); if (m.weights) this.choirWeights.set(m.weights); } else if (m.type === 'layers') {
+        this.padOn = m.padOn; this.padChordMode = m.padChordMode || 0; this.padMetric = m.padMetric || 0; this.padVol = m.padVol; if (m.padVoices !== undefined) this.padVoices = Math.min(32.0, Math.max(1.0, m.padVoices));
         this.polyOn = m.polyOn; this.polyMode = m.polyMode || 0; this.polyOct = m.polyOct || 2;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
         this.echoAmt = m.echoAmt;
@@ -173,24 +173,25 @@ class LichProcessor extends AudioWorkletProcessor {
     const attStep = 1.0 / (this.attack * sampleRate), relStep = 1.0 / (this.release * sampleRate);
     const xfStep = 1.0 / (0.04 * sampleRate), stepInc = (this.bpm / 60.0) * 4.0 / sampleRate;
 
-    const metSteps = new Array(32, 16, 12, 64);
-    const mLen = metSteps[this.padMetric & 3] || 32;
+    const metSteps = new Array(32, 16, 12, 10, 14, 11, 13, 3, 5, 7, 64, 8);
+    const mLen = metSteps[this.padMetric % 12] || 16;
     const cycleIdx = Math.floor(this.padStep / mLen);
-    const padSwell = (this.padMetric === 3) ? 1.0 : Math.sin(Math.PI * ((this.padStep % mLen) / mLen));
+    const phaseInMet = (this.padStep % mLen) / mLen;
+    const padSwell = 0.35 + 0.65 * Math.sin(Math.PI * phaseInMet);
 
     const chordBanks = [
-      [[146.83, 220.00, 329.63], [116.54, 174.61, 261.63]],
-      [[146.83, 220.00, 293.66], [155.56, 233.08, 311.13]],
-      [[146.83, 174.61, 261.63], [130.81, 196.00, 293.66]],
-      [[146.83, 220.00, 349.23], [110.00, 164.81, 277.18]]
+      [[146.83,220.00,349.23],[116.54,174.61,293.66],[130.81,196.00,329.63],[110.00,174.61,261.63],[98.00,146.83,233.08],[87.31,130.81,220.00],[130.81,196.00,293.66],[110.00,164.81,261.63]],
+      [[146.83,220.00,293.66],[155.56,233.08,293.66],[130.81,196.00,261.63],[116.54,174.61,233.08],[110.00,174.61,220.00],[116.54,174.61,233.08],[130.81,196.00,261.63],[146.83,220.00,293.66]],
+      [[73.42,146.83,220.00],[87.31,174.61,261.63],[98.00,196.00,293.66],[110.00,220.00,329.63],[116.54,233.08,349.23],[98.00,196.00,293.66],[130.81,261.63,392.00],[110.00,220.00,329.63]],
+      [[73.42,146.83,220.00],[73.42,110.00,174.61],[98.00,146.83,233.08],[116.54,174.61,261.63],[130.81,196.00,293.66],[110.00,164.81,261.63],[87.31,130.81,220.00],[73.42,146.83,220.00]]
     ];
-    let cPick = cycleIdx % 2;
-    if (this.padChordMode === 2) {
-      const re = this.currL[1][(cycleIdx * 113) & 1023], im = this.currR[1][(cycleIdx * 113) & 1023];
-      cPick = (Math.atan2(im, re) >= 0) ? 0 : 1;
+    let cPick = cycleIdx & 7;
+    if (this.padChordMode === 2 || this.padMetric === 11) {
+      const re = this.currL[1][(cycleIdx * 137) & 1023], im = this.currR[1][(cycleIdx * 137) & 1023];
+      cPick = Math.floor(((Math.atan2(im, re) + Math.PI) / (2.0 * Math.PI)) * 7.99) & 7;
     } else if (this.padChordMode === 3) {
-      const primes = new Array(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
-      cPick = primes[cycleIdx % primes.length] % 2;
+      const primes = new Array(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53);
+      cPick = primes[cycleIdx & 15] & 7;
     }
     const padFreqs = chordBanks[this.padChordMode & 3][cPick];
 
@@ -307,15 +308,32 @@ class LichProcessor extends AudioWorkletProcessor {
 
       let padL = 0.0, padR = 0.0;
       if (this.padOn) {
-        for (let v = 0; v < 3; v++) {
-          const f = padFreqs[v];
-          padL += 0.65 * this.sampleSlot(1, false, this.padPhases[v]) + 0.35 * this.sampleSlot(1, true, this.padDetune[v]);
-          padR += 0.65 * this.sampleSlot(1, true, this.padPhases[v]) + 0.35 * this.sampleSlot(1, false, this.padDetune[v]);
-          this.padPhases[v] = (this.padPhases[v] + (f * 0.9975) / sampleRate) % 1.0;
-          this.padDetune[v] = (this.padDetune[v] + (f * 1.0025) / sampleRate) % 1.0;
+        this.smPadVoices += 0.004 * (this.padVoices - this.smPadVoices);
+        const V = this.smPadVoices, maxV = Math.min(32, Math.ceil(V));
+        const L1 = this.currL[1], R1 = this.currR[1];
+        const tSec = this.padStep * (60.0 / (this.bpm * 4.0));
+        const e0 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 1.5708));
+        const e1 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 0.9425 + 1.57));
+        const e2 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 0.6732 + 3.14));
+        const e3 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 0.4284 + 4.71));
+        const invSr = 1.0 / sampleRate;
+        for (let v = 0; v < maxV; v++) {
+          const d = V - v;
+          const gate = d >= 1.0 ? 1.0 : (d > 0.0 ? d : 0.0);
+          const sec = v & 3;
+          const env = ((sec === 0) ? e0 : ((sec === 1) ? e1 : ((sec === 2) ? e2 : e3))) * gate;
+          const targetF = padFreqs[0] * this.choirRatios[v]; this.padCurFreqs[v] += 0.0008 * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
+          const p1 = (this.padPhases[v] * 1024) & 1023, p2 = (this.padDetune[v] * 1024) & 1023;
+          const sL = 0.7 * L1[p1] + 0.3 * R1[p2], sR = 0.7 * R1[p1] + 0.3 * L1[p2];
+          padL += sL * env * (sec < 2 ? 1.0 : 0.45);
+          padR += sR * env * (sec >= 2 ? 1.0 : 0.45);
+          this.padPhases[v] = (this.padPhases[v] + f * 0.9985 * invSr) % 1.0;
+          this.padDetune[v] = (this.padDetune[v] + f * 1.0015 * invSr) % 1.0;
         }
-        padL = (padL / 3.0) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
-        padR = (padR / 3.0) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.25 + 0.75 * padSwell);
+        const norm = (1.35 / Math.sqrt(Math.max(1.0, V))) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.35 + 0.65 * padSwell);
+        this.padLpL += 0.09 * (padL * norm - this.padLpL);
+        this.padLpR += 0.09 * (padR * norm - this.padLpR);
+        padL = this.padLpL; padR = this.padLpR;
       }
 
       let leadL = 0.0, leadR = 0.0;

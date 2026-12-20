@@ -1,8 +1,3 @@
-//  Copyright Salvatore Pennacchio 2026.
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -10,66 +5,107 @@
 #include "lerch_phi_native.hpp"
 
 constexpr double PI = 3.14159265358979323846;
-constexpr int TABLE_SIZE = 1024;
-constexpr int NUM_SLOTS = 4;
+constexpr int TABLE_SIZE = 1024, SCAN_SIZE = 256, NUM_SLOTS = 4;
 
-static float g_table_L[NUM_SLOTS][TABLE_SIZE];
-static float g_table_R[NUM_SLOTS][TABLE_SIZE];
+static float g_table_L[NUM_SLOTS][TABLE_SIZE], g_table_R[NUM_SLOTS][TABLE_SIZE];
+static float g_zeta_re[SCAN_SIZE], g_zeta_im[SCAN_SIZE], g_hardy_z[SCAN_SIZE], g_tele[8], g_choir[256], g_choir_w[256];
 
-extern "C" {
-
-EMSCRIPTEN_KEEPALIVE
-int get_table_size() { return TABLE_SIZE; }
-
-EMSCRIPTEN_KEEPALIVE
-float* get_slot_L_ptr(int slot) { return g_table_L[slot & 3]; }
-
-EMSCRIPTEN_KEEPALIVE
-float* get_slot_R_ptr(int slot) { return g_table_R[slot & 3]; }
-
-// mode = 0: Lerch Phi(z, s, a) - a^(-s)
-// mode = 1: Polylogarithm Li_s(z) = z * Phi(z, s, 1)
-EMSCRIPTEN_KEEPALIVE
-void compute_slot(int slot, int mode, double r, double s_re, double s_im, double a_re, double a_im) {
-    slot &= 3;
-    r = std::clamp(r, 0.05, 0.992);
-    a_re = std::max(0.05, a_re);
-
-    const std::complex<double> s(s_re, s_im);
-    const std::complex<double> a = (mode == 1) ? std::complex<double>(1.0, 0.0) : std::complex<double>(a_re, a_im);
-    const std::complex<double> dc_term = (mode == 1) ? std::complex<double>(0.0, 0.0) : std::pow(a, -s);
-
-    double mean_L = 0.0, mean_R = 0.0;
-    double tmp_L[TABLE_SIZE];
-    double tmp_R[TABLE_SIZE];
-
-    for (int i = 0; i < TABLE_SIZE; ++i) {
-        double theta = (2.0 * PI * i) / TABLE_SIZE;
-        std::complex<double> z = std::polar(r, theta);
-        auto res = lerch_native::lp_phi(z, s, a, 1e-10);
-        std::complex<double> val = res.ok
-            ? ((mode == 1) ? (z * res.value) : (res.value - dc_term))
-            : std::complex<double>(0.0, 0.0);
-        tmp_L[i] = val.real();
-        tmp_R[i] = val.imag();
-        mean_L += tmp_L[i];
-        mean_R += tmp_R[i];
-    }
-
-    mean_L /= TABLE_SIZE;
-    mean_R /= TABLE_SIZE;
-
-    double max_amp = 1e-12;
-    for (int i = 0; i < TABLE_SIZE; ++i) {
-        tmp_L[i] -= mean_L;
-        tmp_R[i] -= mean_R;
-        max_amp = std::max(max_amp, std::max(std::abs(tmp_L[i]), std::abs(tmp_R[i])));
-    }
-
-    for (int i = 0; i < TABLE_SIZE; ++i) {
-        g_table_L[slot][i] = static_cast<float>(tmp_L[i] / max_amp);
-        g_table_R[slot][i] = static_cast<float>(tmp_R[i] / max_amp);
-    }
+static inline std::pair<std::complex<double>, lerch_native::lp_result> eval_zeta_crit(double t) {
+    using cd = std::complex<double>;
+    cd s(0.5, t), den = cd(1.0, 0.0) - std::pow(cd(2.0, 0.0), cd(1.0, 0.0) - s);
+    auto res = lerch_native::lp_phi(cd(-1.0, 0.0), s, cd(1.0, 0.0), 1e-4);
+    if (res.ok && std::isfinite(res.value.real())) return {res.value / den, res};
+    auto f = [&](double d) {
+        cd sd(0.5, t + d), dd = cd(1.0, 0.0) - std::pow(cd(2.0, 0.0), cd(1.0, 0.0) - sd);
+        auto r = lerch_native::lp_phi(cd(-1.0, 0.0), sd, cd(1.0, 0.0), 1e-4);
+        return std::make_pair(r.ok ? r.value / dd : cd(0.0, 0.0), r);
+    };
+    auto [z1, r1] = f(-0.08); auto [z2, r2] = f(0.08);
+    res.ok = r1.ok && r2.ok; res.branch = r1.branch;
+    return {0.5 * (z1 + z2), res};
 }
 
-} // extern "C"
+static inline double hardy_theta(double t) {
+    double a = std::abs(t);
+    if (a < 1.0) return 0.0;
+    double th = 0.5 * a * std::log(a / (2.0 * PI)) - 0.5 * a - PI / 8.0 + 1.0 / (48.0 * a);
+    return (t >= 0.0) ? th : -th;
+}
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE int get_table_size() { return TABLE_SIZE; }
+EMSCRIPTEN_KEEPALIVE int get_scan_size() { return SCAN_SIZE; }
+EMSCRIPTEN_KEEPALIVE float* get_slot_L_ptr(int s) { return g_table_L[s & 3]; }
+EMSCRIPTEN_KEEPALIVE float* get_slot_R_ptr(int s) { return g_table_R[s & 3]; }
+EMSCRIPTEN_KEEPALIVE float* get_zeta_re_ptr() { return g_zeta_re; }
+EMSCRIPTEN_KEEPALIVE float* get_zeta_im_ptr() { return g_zeta_im; }
+EMSCRIPTEN_KEEPALIVE float* get_hardy_z_ptr() { return g_hardy_z; }
+EMSCRIPTEN_KEEPALIVE float* get_tele_ptr() { return g_tele; }
+EMSCRIPTEN_KEEPALIVE float* get_choir_ptr() { return g_choir; }
+EMSCRIPTEN_KEEPALIVE float* get_choir_w_ptr() { return g_choir_w; }
+
+EMSCRIPTEN_KEEPALIVE void compute_riemann_scan(double t_center, double span) {
+    double t0 = t_center - 0.5 * span, dt = span / (SCAN_SIZE - 1);
+    double best_t = t_center, best_abs = 1e9;
+    for (int i = 0; i < SCAN_SIZE; ++i) {
+        double tk = t0 + i * dt;
+        auto [z, r] = eval_zeta_crit(tk);
+        double hz = (z * std::polar(1.0, hardy_theta(tk))).real();
+        g_zeta_re[i] = (float)z.real(); g_zeta_im[i] = (float)z.imag(); g_hardy_z[i] = (float)hz;
+        if (std::abs(z) < best_abs) { best_abs = std::abs(z); best_t = tk; }
+    }
+    auto [zc, rc] = eval_zeta_crit(t_center);
+    double hzc = (zc * std::polar(1.0, hardy_theta(t_center))).real();
+    int lever_n = (std::abs(t_center) > 15.0) ? std::min(60, (int)std::lround((2.0 / 3.0) * std::hypot(0.5, t_center))) : 0;
+    g_tele[0] = (float)zc.real(); g_tele[1] = (float)zc.imag(); g_tele[2] = (float)std::abs(zc);
+    g_tele[3] = (float)hzc;        g_tele[4] = (float)std::arg(zc); g_tele[5] = (float)rc.branch;
+    g_tele[6] = (float)lever_n;    g_tele[7] = (float)best_t;
+}
+
+EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re, double s_im, double a_re, double a_im) {
+    slot &= 3; r = std::clamp(r, 0.05, 0.992); a_re = std::max(0.05, a_re);
+    using cd = std::complex<double>;
+    cd s(s_re, s_im), a = (mode == 1) ? cd(1.0, 0.0) : cd(a_re, a_im);
+    cd dc = (mode == 1) ? cd(0.0, 0.0) : std::pow(a, -s);
+    double z_mod = 1.0, z_arg = 0.0;
+    if (slot >= 1) {
+        auto [zc, rc] = eval_zeta_crit(s_im);
+        z_mod = std::clamp(std::abs(zc), 0.02, 2.5); z_arg = std::arg(zc);
+    }
+    double mL = 0.0, mR = 0.0, tL[TABLE_SIZE], tR[TABLE_SIZE];
+    for (int i = 0; i < TABLE_SIZE; ++i) {
+        double th = (2.0 * PI * i) / TABLE_SIZE;
+        double r_eff = (slot == 2) ? std::clamp(r * (0.72 + 0.28 * std::tanh(z_mod)), 0.1, 0.992) : r;
+        cd z = std::polar(r_eff, th + (slot >= 1 ? 0.35 * z_arg : 0.0));
+        auto res = lerch_native::lp_phi(z, s, a, 1e-6);
+        cd v = res.ok ? ((mode == 1) ? (z * res.value) : (res.value - dc)) : cd(0.0, 0.0);
+        if (slot >= 1) v *= std::polar(1.0, z_arg * std::sin(th));
+        tL[i] = v.real(); tR[i] = v.imag(); mL += tL[i]; mR += tR[i];
+    }
+    mL /= TABLE_SIZE; mR /= TABLE_SIZE;
+    double amp = 1e-12;
+    for (int i = 0; i < TABLE_SIZE; ++i) { tL[i] -= mL; tR[i] -= mR; amp = std::max(amp, std::max(std::abs(tL[i]), std::abs(tR[i]))); }
+    for (int i = 0; i < TABLE_SIZE; ++i) { g_table_L[slot][i] = (float)(tL[i] / amp); g_table_R[slot][i] = (float)(tR[i] / amp); }
+}
+
+EMSCRIPTEN_KEEPALIVE void compute_choir_ratios(int mode, double s_im) {
+    static const double steps[6] = {1.5, 4.0/3.0, 1.25, 1.2, 2.0, 0.75};
+    static const double gammas[16] = {14.1347,21.0220,25.0109,30.4249,32.9351,37.5862,40.9187,43.3271,48.0052,49.7738,52.9703,56.4462,59.3470,60.8318,65.1125,67.0798};
+    static const int primes[16] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53};
+    auto [zc, rc] = eval_zeta_crit(s_im);
+    double z_ph = std::arg(zc), z_mag = std::tanh(std::abs(zc));
+    double cur = 0.5;
+    g_choir[0] = (float)cur;
+    for (int v = 1; v < 256; ++v) {
+        int pick = v % 6;
+        if (mode == 1) pick = (int)(std::abs(std::sin(gammas[v & 15] * 0.25 + z_ph)) * 5.99);
+        else if (mode == 2) pick = primes[v & 15] % 6;
+        else if (mode == 3) pick = (int)(std::abs(std::cos(s_im * 0.1 + v * 0.31)) * 5.99);
+        cur *= steps[pick];
+        while (cur > 2.05) cur *= 0.5;
+        while (cur < 0.5) cur *= 2.0;
+        double bend = 1.0 + 0.008 * z_mag * std::sin(z_ph + v * 0.19);
+        g_choir[v] = (float)(cur * bend);
+    }
+}
+}
