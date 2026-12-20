@@ -1,5 +1,5 @@
 __⚡ Learch-SOUNDSYSTEM__
-# Analytic 4-Engine Synthesizer
+# Analytic complex Synthesizer
 
 <img width="299" height="526" alt="image" src="https://github.com/user-attachments/assets/8e5b6911-880a-4cc3-946c-1c90d23eb1af" />
 
