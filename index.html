@@ -180,7 +180,7 @@
   </div>
   <div class="keys" id="keyboard"></div>
 </div>
-<script src="lich_engine.js?v=276"></script>
+<script src="lich_engine.js?v=277"></script>
 <script>
 let ctx, node, N = 1024;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
@@ -194,6 +194,8 @@ const knobSpecs = [
   { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-40.0, max:40.0, val:4.50, dec:2, wasm:true },
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
+  { id:'cutoff', grp:'lerch', lbl:'CUTOFF Hz',  sub:'Filtro 24dB/oct', min:80, max:16000, val:14000, dec:0, wasm:false },
+  { id:'reso',   grp:'lerch', lbl:'RESONANCE',  sub:'Picco Acido 303', min:0.0, max:0.92, val:0.15, dec:2, wasm:false },
   { id:'zspan',  grp:'lerch', lbl:'ZETA Δτ',    sub:'Zoom Linea ζ', min:0.40, max:28.0, val:14.0, dec:2, wasm:true },
   { id:'kvol',   grp:'mix',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
   { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
@@ -247,14 +249,18 @@ knobSpecs.forEach(k => {
     val.textContent = state[k.id].toFixed(k.dec);
   };
   setAngle(); knobEls[k.id].refresh = setAngle;
-  const startDrag = (startY) => {
+  const startDrag = (startY, touchId = null) => {
     const startVal = state[k.id];
     const updateVal = (curY) => {
-      state[k.id] = Math.min(k.max, Math.max(k.min, startVal + ((startY - curY) / 130.0) * (k.max - k.min)));
+      const ratio = Math.min(1, Math.max(0, ((startVal - k.min) / (k.max - k.min)) + ((startY - curY) / 130.0)));
+      state[k.id] = k.id === 'cutoff' ? k.min * Math.pow(k.max / k.min, ratio) : k.min + ratio * (k.max - k.min);
       setAngle(); onKnobChange(k.wasm);
     };
     const onMouseMove = (ev) => updateVal(ev.clientY);
-    const onTouchMove = (ev) => { if (ev.touches.length > 0) { ev.preventDefault(); updateVal(ev.touches[0].clientY); } };
+    const onTouchMove = (ev) => {
+      if (touchId === null) return;
+      for (let i = 0; i < ev.touches.length; i++) if (ev.touches[i].identifier === touchId) { ev.preventDefault(); updateVal(ev.touches[i].clientY); break; }
+    };
     const onEnd = () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onEnd);
@@ -269,8 +275,8 @@ knobSpecs.forEach(k => {
     window.addEventListener('touchcancel', onEnd);
   };
   dial.onmousedown = (e) => { e.preventDefault(); startDrag(e.clientY); };
-  dial.addEventListener('touchstart', (e) => { if (e.touches.length > 0) { e.preventDefault(); startDrag(e.touches[0].clientY); } }, { passive: false });
-  dial.ondblclick = () => { state[k.id] = k.val; setAngle(); onKnobChange(k.wasm); };
+  dial.addEventListener('touchstart', (e) => { if (e.touches.length > 0) { e.preventDefault(); startDrag(e.changedTouches[0].clientY, e.changedTouches[0].identifier); } }, { passive: false });
+  dial.style.touchAction='none'; dial.ondblclick = () => { state[k.id] = k.val; setAngle(); onKnobChange(k.wasm); };
 });
 const ledsDiv = document.getElementById('leds');
 for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'led'; d.id = 'led' + i; ledsDiv.appendChild(d); }
@@ -401,7 +407,7 @@ function sendParamsToWorklet() {
   if (!node) return;
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }
 
@@ -545,7 +551,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=276');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=277');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };

@@ -12,7 +12,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.attack = 0.025; this.release = 0.18; this.gain = 0.42;
 
     this.playing = true; this.holdOn = false;
-    this.kickOn = false; this.kickVol = 0.75; this.smKickVol = 0.75; this.smPadVol = 0.52; this.smPolyVol = 0.18; this.smGain = 0.26; this.smEcho = 0.28; this.smHatsVol = 0.12; this.smHatTone = 0.89; this.smKSub = 47.0; this.smKPunch = 140.0; this.smKDecay = 7.8; this.smKDrive = 2.1; this.smKAttack = 0.45; this.smMatrixAmt = 0.55; this.synHpL = 0.0; this.synHpR = 0.0;
+    this.kickOn = false; this.kickVol = 0.75; this.smKickVol = 0.75; this.smPadVol = 0.52; this.smPolyVol = 0.18; this.smGain = 0.26; this.smEcho = 0.28; this.smHatsVol = 0.12; this.smHatTone = 0.89; this.smKSub = 47.0; this.smKPunch = 140.0; this.smKDecay = 7.8; this.smKDrive = 2.1; this.smKAttack = 0.45; this.smMatrixAmt = 0.55; this.synHpL = 0.0; this.synHpR = 0.0; this.cutoff = 14000.0; this.smCutoff = 14000.0; this.reso = 0.15; this.smReso = 0.15; this.lpL1=0;this.lpL2=0;this.lpL3=0;this.lpL4=0; this.lpR1=0;this.lpR2=0;this.lpR3=0;this.lpR4=0;
     this.kSub = 47.0; this.kPunch = 140.0; this.kDecay = 7.8; this.kDrive = 2.1; this.kAttack = 0.45;
     this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 1.0; this.kickLp = 0.0;
 
@@ -98,7 +98,7 @@ class LichProcessor extends AudioWorkletProcessor {
         this.polyOn = m.polyOn; this.polyMode = m.polyMode || 0; this.polyOct = m.polyOct || 2;
         if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
-        this.echoAmt = m.echoAmt;
+        this.echoAmt = m.echoAmt; if (m.cutoff !== undefined) this.cutoff = m.cutoff; if (m.reso !== undefined) this.reso = m.reso;
       } else if (m.type === 'seq') {
         if (m.playing && !this.playing) { this.stepPos = 0.0; this.lastStep = -1; }
         this.playing = m.playing;
@@ -227,7 +227,7 @@ class LichProcessor extends AudioWorkletProcessor {
       this.smPadVol  += smCoeff * (this.padVol  - this.smPadVol);
       this.smPolyVol += smCoeff * (this.polyVol - this.smPolyVol);
       this.smGain    += smCoeff * (this.gain    - this.smGain);
-      this.smEcho      += smCoeff * (this.echoAmt   - this.smEcho);
+      this.smEcho += smCoeff * (this.echoAmt - this.smEcho); this.smCutoff += smCoeff * (this.cutoff - this.smCutoff); this.smReso += smCoeff * (this.reso - this.smReso);
       this.smHatsVol   += smCoeff * (this.hatsVol   - this.smHatsVol);
       this.smHatTone   += smCoeff * (this.hatTone   - this.smHatTone);
       this.smKSub      += smCoeff * (this.kSub      - this.smKSub);
@@ -395,8 +395,15 @@ class LichProcessor extends AudioWorkletProcessor {
       const rawSynR = (padR + leadR + polyR + dR) * panR;
       this.synHpL += 0.012 * (rawSynL - this.synHpL);
       this.synHpR += 0.012 * (rawSynR - this.synHpR);
-      const cleanSynL = (rawSynL - this.synHpL) * 0.78;
-      const cleanSynR = (rawSynR - this.synHpR) * 0.78;
+      let cleanSynL = (rawSynL - this.synHpL) * 0.78;
+      let cleanSynR = (rawSynR - this.synHpR) * 0.78;
+      const fc = Math.min(0.45, Math.max(0.004, (2.0 * Math.sin(Math.PI * Math.min(16000.0, this.smCutoff) / sampleRate))));
+      const fb = this.smReso * 3.85 * (1.0 - 0.15 * fc * fc);
+      const inL = Math.tanh(cleanSynL - fb * this.lpL4), inR = Math.tanh(cleanSynR - fb * this.lpR4);
+      this.lpL1 += fc * (inL - this.lpL1); this.lpL2 += fc * (this.lpL1 - this.lpL2); this.lpL3 += fc * (this.lpL2 - this.lpL3); this.lpL4 += fc * (this.lpL3 - this.lpL4);
+      this.lpR1 += fc * (inR - this.lpR1); this.lpR2 += fc * (this.lpR1 - this.lpR2); this.lpR3 += fc * (this.lpR2 - this.lpR3); this.lpR4 += fc * (this.lpR3 - this.lpR4);
+      cleanSynL = this.lpL4 * (1.0 + 0.45 * this.smReso);
+      cleanSynR = this.lpR4 * (1.0 + 0.45 * this.smReso);
 
       // 2. Somma pulita + Limiter lineare (zero intermodulazione tanh tra sub e armoniche)
       const sumL = kickSig + (hatSig * 0.85) + cleanSynL;
