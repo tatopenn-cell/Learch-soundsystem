@@ -30,12 +30,30 @@ class LichProcessor extends AudioWorkletProcessor {
 
     this.polyOn = false; this.polyMode = 0; this.polyOct = 2; this.polyDiv = 2; this.polyPat = 0;
     
-    const scales = [, [0,2,3,7,8,12,14,15], [0,1,4,5,7,8,10,12],
-, [0,5,7,10,12,17,19,22], [0,2,4,6,7,9,11,12]
-    ];
-    const shapes = [, [0,2,4,6,7,5,3,1], [0,4,2,5,3,6,4,7],
-, [0,3,1,4,2,5,3,6], [0,2,1,3,2,4,5,7]
-    ];
+    const scales = new Array(
+      new Array(0,2,3,5,7,9,10,12),
+      new Array(0,2,3,7,8,12,14,15),
+      new Array(0,1,4,5,7,8,10,12),
+      new Array(0,5,7,10,12,17,19,22),
+      new Array(0,2,4,6,7,9,11,12),
+      new Array(0,1,5,7,10,12,13,17),
+      new Array(0,3,7,11,12,15,19,23),
+      new Array(0,4,6,7,11,12,16,18),
+      new Array(0,3,6,7,10,12,15,18),
+      new Array(0,7,12,14,15,19,22,24)
+    );
+    const shapes = new Array(
+      new Array(0,1,2,3,4,5,6,7),
+      new Array(0,2,4,6,7,5,3,1),
+      new Array(0,4,2,5,3,6,4,7),
+      new Array(0,0,4,0,7,0,5,4),
+      new Array(0,3,1,4,2,5,3,6),
+      new Array(0,2,1,3,2,4,5,7),
+      new Array(0,5,3,6,4,7,2,1),
+      new Array(0,3,5,7,6,4,2,1),
+      new Array(0,6,3,7,4,5,2,1),
+      new Array(0,2,4,1,3,5,2,6)
+    );
     this.polyBank = Array.from({length: 65}, (_, id) => {
       const sc = scales[id % scales.length], sh = shapes[Math.floor(id / 5) % shapes.length];
       const root = [62, 65, 67, 69, 70, 72][id % 6];

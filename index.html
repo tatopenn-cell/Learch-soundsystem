@@ -180,7 +180,7 @@
   </div>
   <div class="keys" id="keyboard"></div>
 </div>
-<script src="lich_engine.js?v=278"></script>
+<script src="lich_engine.js?v=281"></script>
 <script>
 let ctx, node, N = 1024;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
@@ -551,7 +551,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=278');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=281');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
