@@ -28,17 +28,31 @@ class LichProcessor extends AudioWorkletProcessor {
     this.padOn = false; this.padChordMode = 0; this.padMetric = 0; this.padStep = 0; this.padVol = 0.28;
     this.padVoices = 8.0; this.smPadVoices = 8.0; this.padLpL = 0.0; this.padLpR = 0.0; this.choirRatios = Float32Array.from({length:256}, () => 1.0); this.choirWeights = Float32Array.from({length:256}, (_,v) => Math.pow(1+0.18*v, -0.55)); this.padCurFreqs = Float32Array.from({length:256}, () => 130.81); this.padPhases = Float32Array.from({length:256}, (_,i) => (i*0.618034)%1); this.padDetune = Float32Array.from({length:256}, (_,i) => (i*0.381966)%1); this.barCount = 0;
 
-    this.polyOn = false; this.polyMode = 1; this.polyOct = 2; this.polyDiv = 2;
+    this.polyOn = false; this.polyMode = 1; this.polyOct = 2; this.polyDiv = 2; this.polyPat = 0;
+    this.polyBank = new Array(
+      new Array(74, 77, 81, 84, 86),
+      new Array(74, 81, 86, 88, 93),
+      new Array(74, 76, 77, 81, 82, 86),
+      new Array(62, 69, 74, 77, 81),
+      new Array(74, 79, 84, 89, 94),
+      new Array(74, 75, 81, 82, 86, 89),
+      new Array(69, 74, 81, 86, 93, 98),
+      new Array(74, 77, 81, 84, 88, 91, 93)
+    );
     this.polyDec = 0.99965; this.polyIdx = 0; this.polyVol = 0.24;
     this.polyPhase = 0.0; this.polyEnv = 0.0; this.polyFreq = 587.33;
 
-    this.arpOn = false; this.arpMode = 1; this.arpOct = 2; this.arpIdx = 0;
-    this.loopOn = false; this.loopPat = 0;
+    this.arpOn = false; this.arpMode = 1; this.arpOct = 2; this.arpDiv = 4; this.arpIdx = 0;
+    this.loopOn = false; this.loopPat = 0; this.loopIdx = 0;
     this.loopBank = new Array(
       new Array(38, 50, 38, 41, 45, 38, 46, 48, 38, 50, 39, 38, 46, 45, 41, 50),
       new Array(38, 38, 50, 38, 45, 38, 50, 41, 38, 38, 53, 38, 46, 45, 41, 38),
       new Array(38, 50, 53, 57, 50, 58, 57, 53, 50, 46, 45, 41, 38, 50, 45, 38),
-      new Array(38, 39, 38, 44, 38, 39, 50, 38, 45, 38, 46, 44, 39, 38, 41, 38)
+      new Array(38, 39, 38, 44, 38, 39, 50, 38, 45, 38, 46, 44, 39, 38, 41, 38),
+      new Array(38, 45, 50, 48, 41, 45, 38, 36, 38, 45, 53, 50, 46, 45, 41, 38),
+      new Array(38, 50, 45, 38, 53, 45, 38, 57, 50, 38, 46, 41, 38, 48, 45, 38),
+      new Array(38, 38, 45, 45, 41, 41, 46, 45, 38, 38, 50, 50, 48, 45, 41, 36),
+      new Array(38, 50, 62, 50, 41, 53, 65, 53, 45, 57, 69, 57, 46, 58, 70, 58)
     );
 
     this.bpm = 140.0; this.stepPos = 0.0; this.lastStep = -1;
@@ -77,6 +91,7 @@ class LichProcessor extends AudioWorkletProcessor {
       } else if (m.type === 'choirRatios' && m.ratios) { this.choirRatios.set(m.ratios); if (m.weights) this.choirWeights.set(m.weights); } else if (m.type === 'layers') {
         this.padOn = m.padOn; this.padChordMode = m.padChordMode || 0; this.padMetric = m.padMetric || 0; this.padVol = m.padVol; if (m.padVoices !== undefined) this.padVoices = Math.min(32.0, Math.max(1.0, m.padVoices));
         this.polyOn = m.polyOn; this.polyMode = m.polyMode || 0; this.polyOct = m.polyOct || 2;
+        if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
         this.echoAmt = m.echoAmt;
       } else if (m.type === 'seq') {
@@ -95,6 +110,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.hatTone !== undefined) this.hatTone = m.hatTone;
         if (m.hatGroove !== undefined) this.hatGroove = m.hatGroove;
         this.arpOn = m.arpOn; this.arpMode = m.arpMode || 0; this.arpOct = m.arpOct || 2;
+        if (m.arpDiv !== undefined) this.arpDiv = m.arpDiv;
         this.loopOn = m.loopOn; this.loopPat = m.loopPat || 0; this.bpm = m.bpm;
       }
     };
@@ -108,37 +124,43 @@ class LichProcessor extends AudioWorkletProcessor {
   onClockStep(step) {
     if (step === 0) this.barCount++;
     this.padStep++;
-    for (const v of this.voices) if (v.auto) v.gate = false;
 
-    if (this.loopOn) {
-      this.triggerVoice(this.loopBank[this.loopPat & 3][step & 15], true);
-    } else if (this.arpOn) {
-      const src = this.holdOn ? this.latchNotes : this.heldNotes;
-      if (src.length > 0) {
-        const pool = [];
-        for (let o = 0; o < this.arpOct; o++) for (const n of src) pool.push(n + o * 12);
-        const L = pool.length, k = this.arpIdx++;
-        let pick = 0;
-        if (this.arpMode === 0) {
-          const cyc = L > 1 ? (2 * L - 2) : 1, pos = k % cyc;
-          pick = pos < L ? pos : (cyc - pos);
-        } else if (this.arpMode === 1) {
-          const tIdx = (k * 73) & 1023;
-          pick = Math.floor(((Math.atan2(this.currR[2][tIdx], this.currL[2][tIdx]) + Math.PI) / (2.0 * Math.PI)) * L) % L;
-        } else if (this.arpMode === 2) {
-          const primes = new Array(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
-          pick = (k + primes[k % primes.length]) % L;
-        } else {
-          pick = ((k % 2 === 0) ? (k >> 1) : (L - 1 - ((k >> 1) % L))) % L;
+    const metDivs = new Array(8, 4, 3, 2, 1);
+    const arpStepDiv = metDivs[this.arpDiv % 5] || 1;
+
+    if (step % arpStepDiv === 0) {
+      for (const v of this.voices) if (v.auto) v.gate = false;
+      if (this.loopOn) {
+        const octShift = (Math.max(1, Math.round(this.arpOct)) - 2) * 12;
+        const note = this.loopBank[this.loopPat & 7][(this.loopIdx++) & 15] + octShift;
+        this.triggerVoice(note, true);
+      } else if (this.arpOn) {
+        const src = this.holdOn ? this.latchNotes : this.heldNotes;
+        if (src.length > 0) {
+          const pool = [];
+          for (let o = 0; o < this.arpOct; o++) for (const n of src) pool.push(n + o * 12);
+          const L = pool.length, k = this.arpIdx++;
+          let pick = 0;
+          if (this.arpMode === 0) {
+            const cyc = L > 1 ? (2 * L - 2) : 1, pos = k % cyc;
+            pick = pos < L ? pos : (cyc - pos);
+          } else if (this.arpMode === 1) {
+            const tIdx = (k * 73) & 1023;
+            pick = Math.floor(((Math.atan2(this.currR[2][tIdx], this.currL[2][tIdx]) + Math.PI) / (2.0 * Math.PI)) * L) % L;
+          } else if (this.arpMode === 2) {
+            const primes = new Array(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
+            pick = (k + primes[k % primes.length]) % L;
+          } else {
+            pick = ((k % 2 === 0) ? (k >> 1) : (L - 1 - ((k >> 1) % L))) % L;
+          }
+          this.triggerVoice(pool[pick], true);
         }
-        this.triggerVoice(pool[pick], true);
       }
     }
 
-    const divs = new Array(4, 3, 2, 5, 1);
-    const stepDiv = divs[this.polyDiv & 7] || 2;
+    const stepDiv = metDivs[this.polyDiv % 5] || 2;
     if (this.polyOn && (step % stepDiv === 0)) {
-      const base = new Array(74, 77, 81, 84, 86);
+      const base = this.polyBank[this.polyPat & 7] || this.polyBank[0];
       const pool = [];
       for (let o = 0; o < this.polyOct; o++) for (const n of base) pool.push(n + o * 12);
       const L = pool.length, k = this.polyIdx++;
