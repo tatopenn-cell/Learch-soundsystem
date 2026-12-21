@@ -1,5 +1,16 @@
 <!DOCTYPE html>
 <html lang="it">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(async rs => {
+    if (rs.length) {
+      await Promise.all(rs.map(r => r.unregister()));
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+      if (!sessionStorage.getItem('sw_cleared')) { sessionStorage.setItem('sw_cleared', '1'); location.reload(true); }
+    }
+  });
+}
+</script>
 <head>
 <script>window.onerror=(m,u,l)=>{document.title="ERR:"+m+"@"+l;alert(m+" @ "+l);};window.onunhandledrejection=e=>alert(e.reason);
 
@@ -587,7 +598,7 @@ window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.to
 
 
 
-if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))); }
+
 window._dp = null;
 const _ib = document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window._dp = e; if (_ib) _ib.style.display = 'inline-block'; });
