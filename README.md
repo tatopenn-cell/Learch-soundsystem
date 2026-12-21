@@ -1,7 +1,8 @@
 __⚡ Lerch-SOUNDSYSTEM__
 # Analytic complex Synthesizer
 
-<img width="299" height="526" alt="image" src="https://github.com/user-attachments/assets/8e5b6911-880a-4cc3-946c-1c90d23eb1af" />
+<img width="612" height="508" alt="Screenshot 2026-12-21 133236" src="https://github.com/user-attachments/assets/5d5bd33d-c49e-4dbd-8c38-25ff64dcac78" />
+
 
 
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Learch-soundsystem/)
