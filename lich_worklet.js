@@ -349,8 +349,9 @@ class LichProcessor extends AudioWorkletProcessor {
 
       let polyL = 0.0, polyR = 0.0;
       if (this.polyOn && this.polyEnv > 0.001) {
-        polyL = this.sampleSlot(3, false, this.polyPhase) * this.polyEnv * Math.max(0, this.smPolyVol + 0.25 * modPoly);
-        polyR = this.sampleSlot(3, true, this.polyPhase) * this.polyEnv * Math.max(0, this.smPolyVol + 0.25 * modPoly);
+        const polyGain = this.smPolyVol <= 0.001 ? 0 : Math.max(0, this.smPolyVol + 0.12 * modPoly) * 0.5;
+        polyL = this.sampleSlot(3, false, this.polyPhase) * this.polyEnv * polyGain;
+        polyR = this.sampleSlot(3, true, this.polyPhase) * this.polyEnv * polyGain;
         this.polyPhase = (this.polyPhase + this.polyFreq / sampleRate) % 1.0;
         this.polyEnv *= this.polyDec;
       }
