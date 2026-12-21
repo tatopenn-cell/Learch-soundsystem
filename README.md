@@ -7,7 +7,7 @@ __⚡ Lerch-SOUNDSYSTEM__
 
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Learch-soundsystem/)
 
-### 💾 [DOWNLOAD OFFLINE STANDALONE APP (~180 KB — NO INTERNET NEEDED)](https://raw.https://githubusercontent.com)
+### 💾 [DOWNLOAD OFFLINE STANDALONE APP (~180 KB — NO INTERNET NEEDED)](https://raw.githubusercontent.com/tatopenn-cell/Lerch-soundsystem/main/Lerch-SOUNDSYSTEM-Offline.html)
 
 
 Real-time polyphonic web synthesizer powered by C++17 WebAssembly implementations of the Lerch Transcendent and Polylogarithm evaluated along circular orbits $z = r e^{i\theta}$ in the complex plane ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$):
