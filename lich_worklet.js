@@ -28,33 +28,38 @@ class LichProcessor extends AudioWorkletProcessor {
     this.padOn = false; this.padChordMode = 0; this.padMetric = 0; this.padStep = 0; this.padVol = 0.28;
     this.padVoices = 8.0; this.smPadVoices = 8.0; this.padLpL = 0.0; this.padLpR = 0.0; this.choirRatios = Float32Array.from({length:256}, () => 1.0); this.choirWeights = Float32Array.from({length:256}, (_,v) => Math.pow(1+0.18*v, -0.55)); this.padCurFreqs = Float32Array.from({length:256}, () => 130.81); this.padPhases = Float32Array.from({length:256}, (_,i) => (i*0.618034)%1); this.padDetune = Float32Array.from({length:256}, (_,i) => (i*0.381966)%1); this.barCount = 0;
 
-    this.polyOn = false; this.polyMode = 1; this.polyOct = 2; this.polyDiv = 2; this.polyPat = 0;
-    this.polyBank = new Array(
-      new Array(74, 77, 81, 84, 86),
-      new Array(74, 81, 86, 88, 93),
-      new Array(74, 76, 77, 81, 82, 86),
-      new Array(62, 69, 74, 77, 81),
-      new Array(74, 79, 84, 89, 94),
-      new Array(74, 75, 81, 82, 86, 89),
-      new Array(69, 74, 81, 86, 93, 98),
-      new Array(74, 77, 81, 84, 88, 91, 93)
-    );
+    this.polyOn = false; this.polyMode = 0; this.polyOct = 2; this.polyDiv = 2; this.polyPat = 0;
+    
+    const scales = [, [0,2,3,7,8,12,14,15], [0,1,4,5,7,8,10,12],
+, [0,5,7,10,12,17,19,22], [0,2,4,6,7,9,11,12],
+, , [0,3,7,11,12,15,19,23],
+, , [0,3,6,7,10,12,15,18],
+      [0,7,12,14,15,19,22,24]
+    ];
+    const shapes = [, [0,2,4,6,7,5,3,1], [0,4,2,5,3,6,4,7], [0,0,4,0,7,0,5,4],
+, [0,3,1,4,2,5,3,6], [0,2,1,3,2,4,5,7], [0,5,3,6,4,7,2,1],
+, [0,4,7,4,5,2,3,1], [0,3,5,7,6,4,2,1], [0,6,3,7,4,5,2,1],
+      [0,2,4,1,3,5,2,6]
+    ];
+    this.polyBank = Array.from({length: 65}, (_, id) => {
+      const sc = scales[id % scales.length], sh = shapes[Math.floor(id / 5) % shapes.length];
+      const root = [62, 65, 67, 69, 70, 72][id % 6];
+      return sh.map((idx, step) => root + sc[(idx + (id % 3) * (step % 2)) % sc.length]);
+    });
+    this.loopBank = Array.from({length: 65}, (_, id) => {
+      const sc = scales[(id * 3) % scales.length], sh = shapes[(id * 2) % shapes.length];
+      const root = [36, 38, 40, 41, 43][id % 5];
+      return Array.from({length: 16}, (_, st) => {
+        const oct = (st % 4 === 1 && id % 2 === 0) ? 12 : ((st % 8 === 6 && id % 3 === 0) ? 24 : 0);
+        return root + sc[sh[st % sh.length] % sc.length] + oct;
+      });
+    });
+
     this.polyDec = 0.99965; this.polyIdx = 0; this.polyVol = 0.24;
     this.polyPhase = 0.0; this.polyEnv = 0.0; this.polyFreq = 587.33;
 
     this.arpOn = false; this.arpMode = 1; this.arpOct = 2; this.arpDiv = 4; this.arpIdx = 0;
     this.loopOn = false; this.loopPat = 0; this.loopIdx = 0;
-    this.loopBank = new Array(
-      new Array(38, 50, 38, 41, 45, 38, 46, 48, 38, 50, 39, 38, 46, 45, 41, 50),
-      new Array(38, 38, 50, 38, 45, 38, 50, 41, 38, 38, 53, 38, 46, 45, 41, 38),
-      new Array(38, 50, 53, 57, 50, 58, 57, 53, 50, 46, 45, 41, 38, 50, 45, 38),
-      new Array(38, 39, 38, 44, 38, 39, 50, 38, 45, 38, 46, 44, 39, 38, 41, 38),
-      new Array(38, 45, 50, 48, 41, 45, 38, 36, 38, 45, 53, 50, 46, 45, 41, 38),
-      new Array(38, 50, 45, 38, 53, 45, 38, 57, 50, 38, 46, 41, 38, 48, 45, 38),
-      new Array(38, 38, 45, 45, 41, 41, 46, 45, 38, 38, 50, 50, 48, 45, 41, 36),
-      new Array(38, 50, 62, 50, 41, 53, 65, 53, 45, 57, 69, 57, 46, 58, 70, 58)
-    );
-
     this.bpm = 140.0; this.stepPos = 0.0; this.lastStep = -1;
     this.delLen = 15360; this.delL = new Float32Array(this.delLen); this.delR = new Float32Array(this.delLen);
     this.delIdx = 0; this.echoAmt = 0.28;
@@ -132,7 +137,7 @@ class LichProcessor extends AudioWorkletProcessor {
       for (const v of this.voices) if (v.auto) v.gate = false;
       if (this.loopOn) {
         const octShift = (Math.max(1, Math.round(this.arpOct)) - 2) * 12;
-        const note = this.loopBank[this.loopPat & 7][(this.loopIdx++) & 15] + octShift;
+        const note = this.loopBank[this.loopPat % 65][(this.loopIdx++) & 15] + octShift;
         this.triggerVoice(note, true);
       } else if (this.arpOn) {
         const src = this.holdOn ? this.latchNotes : this.heldNotes;
@@ -160,14 +165,13 @@ class LichProcessor extends AudioWorkletProcessor {
 
     const stepDiv = metDivs[this.polyDiv % 5] || 2;
     if (this.polyOn && (step % stepDiv === 0)) {
-      const base = this.polyBank[this.polyPat & 7] || this.polyBank[0];
+      const base = this.polyBank[this.polyPat % 65] || this.polyBank[0];
       const pool = [];
       for (let o = 0; o < this.polyOct; o++) for (const n of base) pool.push(n + o * 12);
       const L = pool.length, k = this.polyIdx++;
       let pick = 0;
       if (this.polyMode === 0) {
-        const cyc = L > 1 ? (2 * L - 2) : 1, pos = k % cyc;
-        pick = pos < L ? pos : (cyc - pos);
+        pick = k % L;
       } else if (this.polyMode === 1) {
         const tIdx = (k * 89) & 1023;
         pick = Math.floor(((Math.atan2(this.currR[3][tIdx], this.currL[3][tIdx]) + Math.PI) / (2.0 * Math.PI)) * L) % L;

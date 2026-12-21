@@ -17,7 +17,7 @@
   }
   .topbar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #27272a; padding-bottom:10px; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
   .brand { font-size:1.15rem; font-weight:800; letter-spacing:3px; color:#f4f4f5; }
-  .brand span { color:#f59e0b; font-weight:400; font-size:0.82rem; letter-spacing:1.5px; margin-left:8px; }
+  .brand span { color:#a1a1aa; font-weight:400; font-size:0.82rem; letter-spacing:1.5px; margin-left:8px; }
   .controls-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
   button.hw {
     background:#27272a; color:#d4d4d8; border:1px solid #3f3f46; border-bottom:2px solid #09090b;
@@ -25,7 +25,7 @@
   }
   button.hw.pwr { background:#14532d; border-color:#22c55e; color:#dcfce7; }
   button.hw.on { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 10px rgba(239,68,68,0.45); }
-  button.hw.play-on { background:#78350f; border-color:#f59e0b; color:#fef3c7; box-shadow:0 0 10px rgba(245,158,11,0.4); }
+  button.hw.play-on { background:#78350f; border-color:#a1a1aa; color:#fef3c7; box-shadow:0 0 10px rgba(245,158,11,0.4); }
   .module { background:#141416; border:1px solid #27272a; border-radius:4px; padding:10px 12px; margin-bottom:10px; }
   .mod-hdr { font-size:0.66rem; font-weight:800; letter-spacing:2px; color:#a1a1aa; text-transform:uppercase; border-bottom:1px solid #222225; padding-bottom:4px; margin-bottom:10px; display:flex; justify-content:space-between; }
   .formula-crt {
@@ -53,13 +53,13 @@
   }
   .k-lbl { font-size:0.65rem; font-weight:700; letter-spacing:0.8px; color:#d4d4d8; text-transform:uppercase; }
   .k-sub { font-size:0.6rem; color:#71717a; margin-top:1px; }
-  .k-val { font-size:0.68rem; font-family:monospace; color:#f59e0b; margin-top:2px; }
+  .k-val { font-size:0.68rem; font-family:monospace; color:#a1a1aa; margin-top:2px; }
   .mx-wrap { display:grid; grid-template-columns:190px 1fr; gap:14px; align-items:center; min-height:132px; }
   .mx-grid { display:grid; grid-template-columns:86px repeat(6, 1fr); gap:4px; align-items:center; font-size:0.62rem; font-weight:700; letter-spacing:0.6px; }
   .mx-hdr { color:#a1a1aa; text-align:center; padding:3px 0; border-bottom:1px solid #27272a; }
   .mx-src { color:#d4d4d8; text-align:right; padding-right:6px; }
   .mx-cell { height:22px; background:#1c1c20; border:1px solid #303036; border-radius:3px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:monospace; font-size:0.68rem; color:#52525b; }
-  .mx-cell.pos { background:#78350f; border-color:#f59e0b; color:#fef3c7; box-shadow:0 0 8px rgba(245,158,11,0.45); }
+  .mx-cell.pos { background:#78350f; border-color:#a1a1aa; color:#fef3c7; box-shadow:0 0 8px rgba(245,158,11,0.45); }
   .mx-cell.neg { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 8px rgba(239,68,68,0.45); }
   .keys { display:flex; gap:3px; height:68px; touch-action:none; }
   .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
@@ -146,15 +146,7 @@
   <div class="module" style="margin-bottom:10px">
     <div class="mod-hdr"><span>MUSICAL PHRASES · METRICS (2/4 → 1/16) &amp; OCTAVES</span><span>LIVE RHYTHM &amp; PATTERNS</span></div>
     <div class="row" style="margin-bottom:6px">
-      <span style="font-size:0.66rem;color:#38bdf8;font-weight:700;min-width:86px">POLY PHRASES:</span>
-        <button id="polyPat0" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setPolyPreset(0.94,1.6,5.5,1,2,0,3)">DM9 BELLS</button>
-        <button id="polyPat1" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setPolyPreset(0.98,1.15,8.5,2,3,1,4)">PRIME 5THS</button>
-        <button id="polyPat2" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setPolyPreset(0.86,2.1,2.5,0,2,2,2)">EULER 3/16</button>
-        <button id="polyPat3" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setPolyPreset(0.91,1.4,-6.5,3,1,3,1)">DARK 1/4</button>
-        <button id="polyPat4" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#38bdf8;color:#38bdf8" onclick="setPolyPreset(0.96,1.05,14.13,1,2,4,0)">HURWITZ 2/4</button>
-        <button id="polyPat5" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#38bdf8;color:#38bdf8" onclick="setPolyPreset(0.92,-0.5,21.02,2,3,5,2)">PHRYGIAN 3/16</button>
-        <button id="polyPat6" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#38bdf8;color:#38bdf8" onclick="setPolyPreset(0.88,0.5,25.01,0,3,6,3)">MELLIN OCTS</button>
-        <button id="polyPat7" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#38bdf8;color:#38bdf8" onclick="setPolyPreset(0.99,0.5,30.42,3,2,7,4)">ZETA CASCADE</button>
+      <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700;min-width:86px">POLY PHRASES:</span>
     </div>
     <div class="row" style="margin-bottom:8px">
       <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700;min-width:86px">POLY TIME/OCT:</span>
@@ -170,15 +162,7 @@
         <button id="polyOct4" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setPolyOctBtn(4)">OCT 4</button>
     </div>
     <div class="row" style="margin-bottom:6px">
-      <span style="font-size:0.66rem;color:#f59e0b;font-weight:700;min-width:86px">ACID/ARP LINES:</span>
-        <button id="loopPat0" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setLoopPat(0,4,2)">DM CLASSIC</button>
-        <button id="loopPat1" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setLoopPat(1,4,2)">ROLLING</button>
-        <button id="loopPat2" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setLoopPat(2,4,3)">SCREAMER</button>
-        <button id="loopPat3" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setLoopPat(3,4,2)">PHRYGIAN</button>
-        <button id="loopPat4" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#f59e0b;color:#f59e0b" onclick="setLoopPat(4,0,2)">DETROIT 2/4</button>
-        <button id="loopPat5" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#f59e0b;color:#f59e0b" onclick="setLoopPat(5,2,2)">HYPNOTIC 3/16</button>
-        <button id="loopPat6" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#f59e0b;color:#f59e0b" onclick="setLoopPat(6,1,1)">DUB 1/4 SUB</button>
-        <button id="loopPat7" class="hw" style="padding:3px 7px;font-size:0.63rem;border-color:#f59e0b;color:#f59e0b" onclick="setLoopPat(7,3,3)">RIEMANN 1/8</button>
+      <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700;min-width:86px">ACID/ARP LINES:</span>
     </div>
     <div class="row">
       <span style="font-size:0.66rem;color:#a1a1aa;font-weight:700;min-width:86px">ARP/SEQ TIME:</span>
@@ -196,7 +180,7 @@
   </div>
   <div class="keys" id="keyboard"></div>
 </div>
-<script src="lich_engine.js?v=274"></script>
+<script src="lich_engine.js?v=276"></script>
 <script>
 let ctx, node, N = 1024;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
@@ -223,7 +207,9 @@ const knobSpecs = [
   { id:'padTone',grp:'mix',   lbl:'PAD TIMBRE', sub:'0:Org 1:Chr 2:Str 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'padCh',  grp:'mix',   lbl:'PAD CHORDS', sub:'0:Dm 1:Phr 2:arg(Φ) 3:ℙ', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'padMet', grp:'mix',   lbl:'PAD METRIC', sub:'12 Metriche & Poliritmi', min:0, max:11, val:1, dec:0, wasm:false },
-  { id:'polyMode',grp:'mix',  lbl:'POLY FORMULA',sub:'0:Eul 1:Li 2:ℙ 3:ζ', min:0, max:3, val:1, dec:0, wasm:false },
+  { id:'polyPat',grp:'mix',   lbl:'POLY MELODY',sub:'65 Melodie (0..64)', min:0, max:64, val:0, dec:0, wasm:false },
+  { id:'loopPat',grp:'mix',   lbl:'ACID MELODY',sub:'65 Sequenze (0..64)', min:0, max:64, val:0, dec:0, wasm:false },
+  { id:'polyMode',grp:'mix',  lbl:'POLY FORMULA',sub:'0:Mel 1:Li 2:ℙ 3:ζ', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'polyOct',grp:'mix',   lbl:'POLY OCTAVES',sub:'Estensione 1..4', min:1, max:4, val:2, dec:0, wasm:false },
   { id:'polyDiv',grp:'mix',   lbl:'POLY METRIC', sub:'0:2/4 1:1/4 2:3/16 3:1/8 4:1/16', min:0, max:4, val:3, dec:0, wasm:false },
   { id:'polyDec',grp:'mix',   lbl:'POLY DECAY',  sub:'Coda Cristalli', min:0.9985, max:0.9999, val:0.99965, dec:4, wasm:false },
@@ -413,9 +399,9 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 
 function sendParamsToWorklet() {
   if (!node) return;
-  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat, bpm: state.bpm });
+  node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat, polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }
 
@@ -469,8 +455,6 @@ function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai
 function setKickPreset(ksub, kpunch, kdec, kdrv) { Object.assign(state, { ksub, kpunch, kdec, kdrv }); ['ksub','kpunch','kdec','kdrv'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
 function syncRhythmButtons() {
   for (let i = 0; i < 8; i++) {
-    const pb = document.getElementById('polyPat' + i); if (pb) pb.classList.toggle('on', polyPat === i);
-    const lb = document.getElementById('loopPat' + i); if (lb) lb.classList.toggle('on', loopPat === i);
   }
   const pDiv = Math.round(state.polyDiv), pOct = Math.round(state.polyOct);
   const aDiv = Math.round(state.arpDiv), aOct = Math.round(state.arpOct);
@@ -488,7 +472,6 @@ function setPolyOctBtn(o) { state.polyOct = o; if (knobEls.polyOct) knobEls.poly
 function setArpDivBtn(d)  { state.arpDiv = d;  if (knobEls.arpDiv)  knobEls.arpDiv.refresh();  syncRhythmButtons(); sendParamsToWorklet(); }
 function setArpOctBtn(o)  { state.arpOct = o;  if (knobEls.arpOct)  knobEls.arpOct.refresh();  syncRhythmButtons(); sendParamsToWorklet(); }
 function setPolyPreset(pr, psr, psi, polyMode, polyOct, patIdx, divIdx) {
-  if (patIdx !== undefined) polyPat = patIdx;
   const upd = { r: pr, sr: psr, si: psi, polyMode, polyOct };
   if (divIdx !== undefined) upd.polyDiv = divIdx;
   Object.assign(state, upd);
@@ -498,7 +481,6 @@ function setPolyPreset(pr, psr, psi, polyMode, polyOct, patIdx, divIdx) {
   syncRhythmButtons(); onKnobChange(false);
 }
 function setLoopPat(p, divIdx, octIdx) {
-  loopPat = p;
   if (divIdx !== undefined) { state.arpDiv = divIdx; if (knobEls.arpDiv) knobEls.arpDiv.refresh(); }
   if (octIdx !== undefined) { state.arpOct = octIdx; if (knobEls.arpOct) knobEls.arpOct.refresh(); }
   if (!loopOn) { loopOn = true; document.getElementById('loopBtn').classList.add('on'); }
@@ -563,7 +545,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=274');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=276');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
