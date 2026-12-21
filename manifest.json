@@ -1,0 +1,19 @@
+{
+  "name": "Lerch-SOUNDSYSTEM (Model LICH)",
+  "short_name": "LICH Synth",
+  "description": "Analytic Complex Synthesizer powered by C++17 Lerch Transcendent & Riemann Zeta",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

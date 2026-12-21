@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-<script>window.onerror=(m,u,l)=>{document.title="ERR:"+m+"@"+l;alert(m+" @ "+l);};window.onunhandledrejection=e=>alert(e.reason);</script>
+<script>window.onerror=(m,u,l)=>{document.title="ERR:"+m+"@"+l;alert(m+" @ "+l);};window.onunhandledrejection=e=>alert(e.reason);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let deferredPrompt = null;
+const instBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
+if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
+
+</script>
 
 <meta charset="utf-8">
 <title>LERCH SOUNDSYSTEM —  Analytic Synthesizer</title>
@@ -66,6 +73,9 @@
   .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
   .key.active { background:#f59e0b !important; color:#09090b !important; }
 </style>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <meta name="theme-color" content="#09090b">
 </head>
 <body>
 <div class="chassis">
@@ -81,6 +91,7 @@
       <button id="arpBtn" class="hw">ARP</button>
       <button id="holdBtn" class="hw">HOLD</button>
       <button id="loopBtn" class="hw">ACID SEQ</button>
+      <button id="installBtn" class="hw" style="display:none;border-color:#38bdf8;color:#38bdf8">INSTALL APP</button>
     </div>
   </div>
 
@@ -180,7 +191,14 @@
   </div>
   <div class="keys" id="keyboard"></div>
 </div>
-<script src="lich_engine.js?v=281"></script>
+<script src="lich_engine.js?v=281">
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let deferredPrompt = null;
+const instBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
+if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
+
+</script>
 <script>
 let ctx, node, N = 1024;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
@@ -578,6 +596,13 @@ function noteOn(m) { document.getElementById('k'+m)?.classList.add('active'); no
 function noteOff(m) { document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); }
 window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
 window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let deferredPrompt = null;
+const instBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
+if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
+
 </script>
 </body>
 </html>
