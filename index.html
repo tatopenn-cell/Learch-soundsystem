@@ -2,11 +2,6 @@
 <html lang="it">
 <head>
 <script>window.onerror=(m,u,l)=>{document.title="ERR:"+m+"@"+l;alert(m+" @ "+l);};window.onunhandledrejection=e=>alert(e.reason);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-let deferredPrompt = null;
-const instBtn = document.getElementById('installBtn');
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
-if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
 
 </script>
 
@@ -191,14 +186,7 @@ if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferr
   </div>
   <div class="keys" id="keyboard"></div>
 </div>
-<script src="lich_engine.js?v=281">
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-let deferredPrompt = null;
-const instBtn = document.getElementById('installBtn');
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
-if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
-
-</script>
+<script src="lich_engine.js?v=281"></script>
 <script>
 let ctx, node, N = 1024;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
@@ -597,11 +585,13 @@ function noteOff(m) { document.getElementById('k'+m)?.classList.remove('active')
 window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
 window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
 
+
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-let deferredPrompt = null;
-const instBtn = document.getElementById('installBtn');
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (instBtn) instBtn.style.display = 'inline-block'; });
-if (instBtn) instBtn.onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; instBtn.style.display = 'none'; };
+window._dp = null;
+const _ib = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window._dp = e; if (_ib) _ib.style.display = 'inline-block'; });
+if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(); await window._dp.userChoice; window._dp = null; _ib.style.display = 'none'; };
 
 </script>
 </body>
