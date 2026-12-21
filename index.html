@@ -587,7 +587,7 @@ window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.to
 
 
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))); }
 window._dp = null;
 const _ib = document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window._dp = e; if (_ib) _ib.style.display = 'inline-block'; });
