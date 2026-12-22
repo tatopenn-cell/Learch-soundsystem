@@ -5,7 +5,7 @@ __⚡ Lerch-SOUNDSYSTEM__
 
 
 
-### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Learch-soundsystem/)
+### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Lerch-soundsystem/)
 
 [![Download Lerch-SOUNDSYSTEM Offline](download_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip)
 
