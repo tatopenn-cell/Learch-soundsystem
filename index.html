@@ -595,6 +595,18 @@ function noteOn(m) { document.getElementById('k'+m)?.classList.add('active'); no
 function noteOff(m) { document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); }
 window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
 window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
+if (navigator.requestMIDIAccess) {
+  navigator.requestMIDIAccess().then(access => {
+    for (const input of access.inputs.values()) {
+      input.onmidimessage = msg => {
+        const [st, d1, d2] = msg.data;
+        const cmd = st & 0xf0;
+        if (cmd === 0x90 && d2 > 0) noteOn(d1);
+        else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1);
+      };
+    }
+  }).catch(() => {});
+}
 
 
 

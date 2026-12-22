@@ -1,3 +1,4 @@
+#define LERCH_PHI_NATIVE_USE_BOOST
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -63,7 +64,7 @@ EMSCRIPTEN_KEEPALIVE void compute_riemann_scan(double t_center, double span) {
 }
 
 EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re, double s_im, double a_re, double a_im) {
-    slot &= 3; r = std::clamp(r, 0.05, 0.992); a_re = std::max(0.05, a_re);
+    slot &= 3; r = std::clamp(r, 0.05, 1.45); a_re = std::max(0.05, a_re);
     using cd = std::complex<double>;
     cd s(s_re, s_im), a = (mode == 1) ? cd(1.0, 0.0) : cd(a_re, a_im);
     cd dc = (mode == 1) ? cd(0.0, 0.0) : std::pow(a, -s);
@@ -75,7 +76,7 @@ EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re
     double mL = 0.0, mR = 0.0, tL[TABLE_SIZE], tR[TABLE_SIZE];
     for (int i = 0; i < TABLE_SIZE; ++i) {
         double th = (2.0 * PI * i) / TABLE_SIZE;
-        double r_eff = (slot == 2) ? std::clamp(r * (0.72 + 0.28 * std::tanh(z_mod)), 0.1, 0.992) : r;
+        double r_eff = (slot == 2) ? std::clamp(r * (0.72 + 0.28 * std::tanh(z_mod)), 0.1, 1.45) : r;
         cd z = std::polar(r_eff, th + (slot >= 1 ? 0.35 * z_arg : 0.0));
         auto res = lerch_native::lp_phi(z, s, a, 1e-6);
         cd v = res.ok ? ((mode == 1) ? (z * res.value) : (res.value - dc)) : cd(0.0, 0.0);

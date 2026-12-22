@@ -26,7 +26,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.hatHp2In = 0.0; this.hatHp2Out = 0.0;
 
     this.padOn = false; this.padChordMode = 0; this.padMetric = 0; this.padStep = 0; this.padVol = 0.28;
-    this.padVoices = 8.0; this.smPadVoices = 8.0; this.padLpL = 0.0; this.padLpR = 0.0; this.choirRatios = Float32Array.from({length:256}, () => 1.0); this.choirWeights = Float32Array.from({length:256}, (_,v) => Math.pow(1+0.18*v, -0.55)); this.padCurFreqs = Float32Array.from({length:256}, () => 130.81); this.padPhases = Float32Array.from({length:256}, (_,i) => (i*0.618034)%1); this.padDetune = Float32Array.from({length:256}, (_,i) => (i*0.381966)%1); this.barCount = 0;
+    this.padVoices = 8.0; this.smPadVoices = 8.0; this.padLpL = 0.0; this.padLpR = 0.0; this.padBpL = 0.0; this.padBpR = 0.0; this.padLerchPh = 0.0; this.choirRatios = Float32Array.from({length:256}, () => 1.0); this.choirWeights = Float32Array.from({length:256}, (_,v) => Math.pow(1+0.18*v, -0.55)); this.padCurFreqs = Float32Array.from({length:256}, () => 130.81); this.padPhases = Float32Array.from({length:256}, (_,i) => (i*0.618034)%1); this.padDetune = Float32Array.from({length:256}, (_,i) => (i*0.381966)%1); this.barCount = 0;
 
     this.polyOn = false; this.polyMode = 0; this.polyOct = 2; this.polyDiv = 2; this.polyPat = 0;
     
@@ -137,6 +137,7 @@ class LichProcessor extends AudioWorkletProcessor {
   triggerVoice(midi, auto) {
     const freq = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
     if (!auto) this.voices = this.voices.filter(v => v.midi !== midi);
+    if (this.voices.length >= 64) this.voices.shift();
     this.voices.push({ midi, freq, phase: 0.0, env: 0.0, gate: true, auto });
   }
   onClockStep(step) {
@@ -349,7 +350,9 @@ class LichProcessor extends AudioWorkletProcessor {
       if (this.padOn) {
         this.smPadVoices += 0.004 * (this.padVoices - this.smPadVoices);
         const V = this.smPadVoices, maxV = Math.min(32, Math.ceil(V));
-        const L1 = this.currL[1], R1 = this.currR[1];
+        const cL1 = this.currL[1], cR1 = this.currR[1];
+        const pL1 = this.prevL[1], pR1 = this.prevR[1];
+        const xf1 = this.xfade[1], ixf1 = 1.0 - xf1;
         const tSec = this.padStep * (60.0 / (this.bpm * 4.0));
         const e0 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 1.5708));
         const e1 = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 0.9425 + 1.57));
@@ -362,29 +365,57 @@ class LichProcessor extends AudioWorkletProcessor {
           const sec = v & 3;
           const env = ((sec === 0) ? e0 : ((sec === 1) ? e1 : ((sec === 2) ? e2 : e3))) * gate;
           const targetF = padFreqs[0] * this.choirRatios[v]; this.padCurFreqs[v] += 0.0008 * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
-          const p1 = (this.padPhases[v] * 1024) & 1023, p2 = (this.padDetune[v] * 1024) & 1023;
-          const sL = 0.7 * L1[p1] + 0.3 * R1[p2], sR = 0.7 * R1[p1] + 0.3 * L1[p2];
-          padL += sL * env * (sec < 2 ? 1.0 : 0.45);
-          padR += sR * env * (sec >= 2 ? 1.0 : 0.45);
-          this.padPhases[v] = (this.padPhases[v] + f * 0.9985 * invSr) % 1.0;
-          this.padDetune[v] = (this.padDetune[v] + f * 1.0015 * invSr) % 1.0;
+          const ph1 = this.padPhases[v] * 1024.0, ph2 = this.padDetune[v] * 1024.0;
+          const i1 = ph1 | 0, f1 = ph1 - i1, j1 = (i1 + 1) & 1023;
+          const i2 = ph2 | 0, f2 = ph2 - i2, j2 = (i2 + 1) & 1023;
+          const wL1 = ixf1 * (pL1[i1] + f1 * (pL1[j1] - pL1[i1])) + xf1 * (cL1[i1] + f1 * (cL1[j1] - cL1[i1]));
+          const wR1 = ixf1 * (pR1[i1] + f1 * (pR1[j1] - pR1[i1])) + xf1 * (cR1[i1] + f1 * (cR1[j1] - cR1[i1]));
+          const wL2 = ixf1 * (pL1[i2] + f2 * (pL1[j2] - pL1[i2])) + xf1 * (cL1[i2] + f2 * (cL1[j2] - cL1[i2]));
+          const wR2 = ixf1 * (pR1[i2] + f2 * (pR1[j2] - pR1[i2])) + xf1 * (cR1[i2] + f2 * (cR1[j2] - cR1[i2]));
+          const sL = 0.65 * wL1 + 0.35 * wR2, sR = 0.65 * wR1 + 0.35 * wL2;
+          padL += sL * env * (sec < 2 ? 1.0 : 0.38);
+          padR += sR * env * (sec >= 2 ? 1.0 : 0.38);
+          const fv = (sec === 0) ? (f * 0.5) : f;
+          this.padPhases[v] = (this.padPhases[v] + fv * 0.9955 * invSr) % 1.0;
+          this.padDetune[v] = (this.padDetune[v] + fv * 1.0045 * invSr) % 1.0;
         }
-        const norm = (1.35 / Math.sqrt(Math.max(1.0, V))) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.35 + 0.65 * padSwell);
-        this.padLpL += 0.09 * (padL * norm - this.padLpL);
-        this.padLpR += 0.09 * (padR * norm - this.padLpR);
+        const norm = (2.45 / Math.sqrt(Math.max(1.0, V))) * Math.max(0, this.smPadVol + 0.25 * modPad) * sidechain * (0.45 + 0.55 * padSwell);
+        this.padLerchPh = (this.padLerchPh + 0.35 * invSr) % 1.0;
+        const lIdx = (this.padLerchPh * 1024.0) | 0;
+        const lerchMod = 0.5 * ((ixf1 * pL1[lIdx] + xf1 * cL1[lIdx]) - (ixf1 * pR1[lIdx] + xf1 * cR1[lIdx])); // traiettoria complessa di Lerch Re - Im
+        const baseHz = Math.max(600.0, Math.min(11000.0, (this.smCutoff || 3200.0) * 1.45 * (0.65 + 0.35 * padSwell)));
+        const modHz  = Math.max(110.0, Math.min(10500.0, baseHz * Math.pow(2.0, 0.75 * lerchMod)));
+        const fSvf   = Math.min(0.62, 2.0 * Math.sin(Math.PI * modHz * 0.5 * invSr));
+        const qSvf   = Math.max(0.35, 1.15 - 0.75 * Math.min(0.92, this.smReso || 0.25));
+        const inL = Math.tanh(padL * norm * 0.85) * 1.15;
+        const inR = Math.tanh(padR * norm * 0.85) * 1.15;
+        for (let os = 0; os < 2; os++) {
+          const hpL = inL - this.padLpL - qSvf * this.padBpL;
+          this.padBpL += fSvf * hpL;
+          this.padLpL += fSvf * this.padBpL;
+          const hpR = inR - this.padLpR - qSvf * this.padBpR;
+          this.padBpR += fSvf * hpR;
+          this.padLpR += fSvf * this.padBpR;
+        }
+        if (!Number.isFinite(this.padLpL) || !Number.isFinite(this.padLpR)) {
+          this.padLpL = this.padBpL = this.padLpR = this.padBpR = 0.0;
+        }
         padL = this.padLpL; padR = this.padLpR;
       }
 
       let leadL = 0.0, leadR = 0.0;
+      let activeWeight = 0.0;
       for (let i = this.voices.length - 1; i >= 0; i--) {
         const v = this.voices[i];
         v.env = v.gate ? Math.min(1.0, v.env + attStep) : Math.max(0.0, v.env - relStep);
         if (!v.gate && v.env <= 0.0001) { this.voices.splice(i, 1); continue; }
+        activeWeight += v.env;
         leadL += this.sampleSlot(2, false, v.phase) * v.env;
         leadR += this.sampleSlot(2, true, v.phase) * v.env;
         v.phase = (v.phase + (v.freq * (1.0 + 0.025 * modPitch)) / sampleRate) % 1.0;
       }
-      leadL *= this.smGain * sidechain; leadR *= this.smGain * sidechain;
+      const polyNorm = 1.0 / Math.sqrt(Math.max(1.0, activeWeight));
+      leadL *= this.smGain * sidechain * polyNorm; leadR *= this.smGain * sidechain * polyNorm;
 
       let polyL = 0.0, polyR = 0.0;
       if (this.polyOn && this.polyEnv > 0.001) {
