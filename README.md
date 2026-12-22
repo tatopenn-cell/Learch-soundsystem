@@ -71,21 +71,7 @@ em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
   -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -o lich_engine.js
 ```
 
+## 🎹 Native VST3 Plugin (Windows & macOS)
 
-## 🎹 Native VST3 & Standalone Plugin (`vst3/`)
-
-A native C++17 / JUCE 8 **VST3 & Standalone** build of **Lerch-SOUNDSYSTEM** is included in `vst3/` for DAWs (Ableton Live, FL Studio, Cubase, Reaper, Logic):
-
-* **Download Pre-built VST3 (Windows & macOS):** Open the [Build VST3 GitHub Actions Workflow](https://github.com/tatopenn-cell/Lerch-soundsystem/actions/workflows/build_vst3.yml), select the latest green build, and download `Lerch-SOUNDSYSTEM-VST3-windows-latest` or `Lerch-SOUNDSYSTEM-VST3-macos-latest` under **Artifacts** (copy the `.vst3` bundle into your system VST3 folder).
-* **Build VST3 Locally with CMake:**
-
-```bash
-cmake -S vst3 -B build_vst3 -DCMAKE_BUILD_TYPE=Release
-cmake --build build_vst3 --config Release --parallel
-```
-
-## ⚡ Latest Engine & Audio Upgrades
-
-* **Global Boost.Math Analytic Precision:** Enabled `boost::math::hurwitz_zeta` and complex gamma support (`LERCH_PHI_NATIVE_USE_BOOST`) permanently across all synthesis engines.
-* **64-Voice Polyphony & Plug-and-Play WebMIDI:** Added native hardware MIDI controller support (`navigator.requestMIDIAccess`) with dynamic $1/\sqrt{N}$ polyphonic gain scaling.
-* **2x Oversampled SVF Resonant Pad:** Added linear wavetable interpolation, 40 ms `prev -> curr` crossfading, and a 2-pole State-Variable Filter modulated live by $\text{Re}\,\Phi(z,s,a) - \text{Im}\,\Phi(z,s,a)$.
+* **[⬇ Download VST3 for Windows (.zip)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip)**
+* **[⬇ Download VST3 for macOS (.zip)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)**

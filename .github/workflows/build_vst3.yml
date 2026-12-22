@@ -1,15 +1,22 @@
-name: Build VST3 (Windows & macOS)
+name: Build VST3
 on:
   push:
     branches: [ main ]
     paths: [ 'vst3/**' ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            asset: Lerch-SOUNDSYSTEM-VST3-Windows.zip
+          - os: macos-latest
+            asset: Lerch-SOUNDSYSTEM-VST3-macOS.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +24,14 @@ jobs:
         run: cmake -S vst3 -B build_vst3 -DCMAKE_BUILD_TYPE=Release
       - name: Build VST3
         run: cmake --build build_vst3 --config Release --parallel
-      - name: Upload VST3 Artifact
-        uses: actions/upload-artifact@v4
+      - name: Package VST3
+        shell: bash
+        run: |
+          cd build_vst3/LerchSOUNDSYSTEM_artefacts/Release/VST3
+          zip -r ../../../../${{ matrix.asset }} .
+      - name: Publish Release Asset
+        uses: softprops/action-gh-release@v2
         with:
-          name: Lerch-SOUNDSYSTEM-VST3-${{ matrix.os }}
-          path: build_vst3/LerchSOUNDSYSTEM_artefacts/Release/VST3/
+          tag_name: v1.1.0
+          name: Lerch-SOUNDSYSTEM v1.1.0
+          files: ${{ matrix.asset }}
