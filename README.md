@@ -7,7 +7,7 @@ __⚡ Lerch-SOUNDSYSTEM__
 
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Lerch-soundsystem/)
 
-[![Download Lerch-SOUNDSYSTEM Offline](download_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip)
+<a href="https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip"><img src="download_badge.svg" width="265" alt="Download Lerch-SOUNDSYSTEM Offline"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip"><img src="vst3_win_badge.svg" width="265" alt="Download VST3 Windows"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip"><img src="vst3_mac_badge.svg" width="265" alt="Download VST3 macOS"></a>
 [![Download VST3 Windows](vst3_win_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip) [![Download VST3 macOS](vst3_mac_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)
 
 
