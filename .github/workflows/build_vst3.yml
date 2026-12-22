@@ -1,0 +1,24 @@
+name: Build VST3 (Windows & macOS)
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'vst3/**' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure CMake
+        run: cmake -S vst3 -B build_vst3 -DCMAKE_BUILD_TYPE=Release
+      - name: Build VST3
+        run: cmake --build build_vst3 --config Release --parallel
+      - name: Upload VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lerch-SOUNDSYSTEM-VST3-${{ matrix.os }}
+          path: build_vst3/LerchSOUNDSYSTEM_artefacts/Release/VST3/
