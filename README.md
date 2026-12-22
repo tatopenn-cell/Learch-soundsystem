@@ -8,6 +8,7 @@ __⚡ Lerch-SOUNDSYSTEM__
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Lerch-soundsystem/)
 
 [![Download Lerch-SOUNDSYSTEM Offline](download_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip)
+[![Download VST3 Windows](vst3_win_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip) [![Download VST3 macOS](vst3_mac_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)
 
 
 Real-time polyphonic web synthesizer powered by C++17 WebAssembly implementations of the Lerch Transcendent and Polylogarithm evaluated along circular orbits $z = r e^{i\theta}$ in the complex plane ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$):
@@ -70,8 +71,3 @@ em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
   -s EXPORTED_FUNCTIONS='["_get_table_size","_get_slot_L_ptr","_get_slot_R_ptr","_compute_slot"]' \
   -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -o lich_engine.js
 ```
-
-## 🎹 Native VST3 Plugin (Windows & macOS)
-
-* **[⬇ Download VST3 for Windows (.zip)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip)**
-* **[⬇ Download VST3 for macOS (.zip)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)**
