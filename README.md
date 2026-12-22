@@ -7,8 +7,8 @@ __⚡ Lerch-SOUNDSYSTEM__
 
 ### 🎛️ [▶ LAUNCH LIVE SYNTH IN BROWSER](https://tatopenn-cell.github.io/Lerch-soundsystem/)
 
-<a href="https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip"><img src="download_badge.svg" width="265" alt="Download Lerch-SOUNDSYSTEM Offline"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip"><img src="vst3_win_badge.svg" width="265" alt="Download VST3 Windows"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip"><img src="vst3_mac_badge.svg" width="265" alt="Download VST3 macOS"></a>
-[![Download VST3 Windows](vst3_win_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip) [![Download VST3 macOS](vst3_mac_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.1.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)
+<a href="https://github.com/tatopenn-cell/Lerch-soundsystem/raw/main/Lerch-SOUNDSYSTEM-Offline.zip"><img src="download_badge.svg" width="265" alt="Download Lerch-SOUNDSYSTEM Offline"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.2.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip"><img src="vst3_win_badge.svg" width="265" alt="Download VST3 Windows"></a> <a href="https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.2.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip"><img src="vst3_mac_badge.svg" width="265" alt="Download VST3 macOS"></a>
+[![Download VST3 Windows](vst3_win_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.2.0/Lerch-SOUNDSYSTEM-VST3-Windows.zip) [![Download VST3 macOS](vst3_mac_badge.svg)](https://github.com/tatopenn-cell/Lerch-soundsystem/releases/download/v1.2.0/Lerch-SOUNDSYSTEM-VST3-macOS.zip)
 
 
 Real-time polyphonic web synthesizer powered by C++17 WebAssembly implementations of the Lerch Transcendent and Polylogarithm evaluated along circular orbits $z = r e^{i\theta}$ in the complex plane ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$):
