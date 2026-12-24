@@ -252,6 +252,7 @@ const knobSpecs = [
   { id:'choirLaw', grp:'mix', lbl:'CHOIR LAW',  sub:'0:Hrm 1:γ_n 2:ℙ 3:argΦ', min:0, max:3, val:1, dec:0, wasm:true },
   { id:'padTone',grp:'mix',   lbl:'PAD TIMBRE', sub:'0:Org 1:Chr 2:Str 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'padCh',  grp:'mix',   lbl:'PAD ROOTS',  sub:'armoniche di Φ: 0 per forza 1 inverso 2 arg(Φ) 3 ℙ', min:0, max:3, val:0, dec:0, wasm:false },
+  { id:'padmode',grp:'mix',   lbl:'PAD VOCE',   sub:'0 stab · 1 violini · 2 drone acid', min:0, max:2, val:0, dec:0, wasm:false, fmt: v => ['STAB', 'VIOLINI', 'DRONE ACID'][Math.round(v)] },
   { id:'padgate',grp:'mix',   lbl:'PAD GATE',   sub:'16 passi dal modulo di Φ (0 sostenuto)', min:0, max:1, val:1, dec:0, wasm:false, fmt: v => v >= 0.5 ? 'ON' : 'OFF' },
   { id:'padMet', grp:'mix',   lbl:'PAD METRIC', sub:'12 Metriche & Poliritmi', min:0, max:11, val:1, dec:0, wasm:false },
   { id:'polyPat',grp:'mix',   lbl:'POLY MELODY',sub:'65 melodie dalla tabella (0..64)', min:0, max:64, val:0, dec:0, wasm:false },
@@ -461,7 +462,7 @@ function sendParamsToWorklet() {
   if (!node) return;
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate) });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }
 

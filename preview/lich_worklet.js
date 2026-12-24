@@ -60,6 +60,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.cosT = new Float64Array(1024); this.sinT = new Float64Array(1024);
     for (let i = 0; i < 1024; i++) { this.cosT[i] = Math.cos(2.0 * Math.PI * i / 1024.0); this.sinT[i] = Math.sin(2.0 * Math.PI * i / 1024.0); }
     this.kHarm = 64.0;
+    this.padMode = 0; this.padOnG = 0.0; this.padVib = new Float64Array(32).fill(1.0); this.vibT = 0.0; this.padGlide = 0.0008;
     this.bassOn = false; this.bassVol = 0.9; this.smBassVol = 0.9; this.bassSt = mkSt(); this.bassPhase = 0.0; this.bassFreq = 98.0; this.bassEnv = 0.0; this.bassEnvS = 0.0; this.bassDecK = Math.exp(-1.0 / (0.075 * sampleRate));
     this.padTones = [110.0, 132.0, 165.0]; this.kbTones = [220.0, 264.0, 330.0]; this.padTarget = new Float64Array(32).fill(110.0); this.padDecayK = 0.9999; this.patCache = [null, null, null, null]; this.padGateOn = true; this.padGateEnv = 1.0; this.padGateTarget = 1.0;
     this.SC = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 15 / 8];
@@ -135,7 +136,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
         this.echoAmt = m.echoAmt; if (m.cutoff !== undefined) this.cutoff = m.cutoff; if (m.reso !== undefined) this.reso = m.reso;
-        if (m.bassOn !== undefined) this.bassOn = !!m.bassOn; if (m.bassVol !== undefined) this.bassVol = m.bassVol; if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
+        if (m.padMode !== undefined) this.padMode = m.padMode | 0; if (m.bassOn !== undefined) this.bassOn = !!m.bassOn; if (m.bassVol !== undefined) this.bassVol = m.bassVol; if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
       } else if (m.type === 'seq') {
         if (m.playing && !this.playing) { this.stepPos = 0.0; this.lastStep = -1; }
         this.playing = m.playing;
@@ -233,7 +234,7 @@ class LichProcessor extends AudioWorkletProcessor {
     if (step === 0) this.barCount++;
     this.padStep++;
     if (this.bassOn && (step === 3 || step === 11 || step === 14)) { this.bassFreq = 440.0 * Math.pow(2.0, (this.tonicMidi(43) - 69.0) / 12.0); this.bassEnv = step === 3 ? 0.58 : 1.0; }
-    if (!this.padGateOn) this.padGateTarget = 1.0;
+    if (!(this.padGateOn && this.padMode === 0)) this.padGateTarget = 1.0;
     else if (this.padGatePattern()[step & 15] && !(this.kickOn && this.playing && step % 4 === 0)) this.padGateTarget = 1.0;
 
     const metDivs = new Array(8, 4, 3, 2, 1);
@@ -378,7 +379,11 @@ class LichProcessor extends AudioWorkletProcessor {
       if (vo.c < 0) { const l = Math.min(18, Math.ceil(x - 1e-9)); vo.c = l; vo.p = l; vo.f = 1.0; vo.gs = g; vo.gt = g; } else this.setLv(vo, x, g);
     }
     { const fq = this.bassFreq * 1.01, fc = Math.min(this.smCutoff, 3000.0); this.setLv(this.bassSt, this.levelX(fq, fc), this.gainForFc(fq, fc)); }
-    const fcPad = this.smCutoff * Math.pow(2.0, 0.75 * this.padModLast);
+    // pad voices: 0 stabs, 1 violins (slow attack, vibrato of every voice out of phase, ceiling 4.5 kHz), 2 acid drone (cutoff swept over 4 bars)
+    this.vibT += len / sampleRate; this.padGlide = this.padMode === 0 ? 0.0008 : 0.00017;
+    for (let v = 0; v < 32; v++) this.padVib[v] = this.padMode === 1 ? 1.0 + 0.0035 * Math.sin(2.0 * Math.PI * 5.3 * this.vibT + v * 1.7) : (this.padMode === 2 ? 1.0 + 0.0015 * Math.sin(2.0 * Math.PI * 0.3 * this.vibT + v * 1.1) : 1.0);
+    const fcPad = this.padMode === 2 ? Math.min(this.smCutoff, 5000.0) * Math.pow(2.0, -4.0 + 4.0 * (0.5 - 0.5 * Math.cos(2.0 * Math.PI * ((this.stepPos % 64.0) / 64.0))))
+      : (this.padMode === 1 ? Math.min(this.smCutoff, 4500.0) : this.smCutoff) * Math.pow(2.0, 0.75 * this.padModLast);
     for (let v = 0; v < 32; v++) { const fq = this.padCurFreqs[v] * ((v & 3) === 0 ? 0.5 : 1.0) * 1.0045; this.setLv(this.padSt[v], this.levelX(fq, fcPad), this.gainForFc(fq, fcPad)); }
 
     const metSteps = new Array(32, 16, 12, 10, 14, 11, 13, 3, 5, 7, 64, 8);
@@ -521,11 +526,12 @@ class LichProcessor extends AudioWorkletProcessor {
       }
 
       let padL = 0.0, padR = 0.0;
-      if (this.padGateOn && this.playing) this.padGateTarget *= this.padDecayK; else this.padGateTarget = 1.0;
+      if (this.padGateOn && this.padMode === 0 && this.playing) this.padGateTarget *= this.padDecayK; else this.padGateTarget = 1.0;
       this.padGateEnv += (this.padGateTarget - this.padGateEnv) * 0.02;
+      this.padOnG += ((this.padOn ? 1.0 : 0.0) - this.padOnG) * (this.padMode === 0 ? 1.0 : 0.00008);
       this.padKbG += 0.0012 * ((this.padKbHeld ? 1.0 : 0.0) - this.padKbG);
-      if (this.padOn || this.padKbG > 0.001) {
-        const padGk = (this.padOn ? 1.0 : this.padKbG) * (this.padOn && this.padGateOn ? this.padGateEnv : 1.0);
+      if (this.padOn || this.padKbG > 0.001 || this.padOnG > 0.001) {
+        const padGk = Math.max(this.padOnG, this.padKbG) * (this.padOn && this.padGateOn && this.padMode === 0 ? this.padGateEnv : 1.0);
         this.smPadVoices += 0.004 * (this.padVoices - this.smPadVoices);
         const V = this.smPadVoices, maxV = Math.min(32, Math.ceil(V));
         const cL1 = this.currL[1], cR1 = this.currR[1];
@@ -542,7 +548,7 @@ class LichProcessor extends AudioWorkletProcessor {
           const gate = d >= 1.0 ? 1.0 : (d > 0.0 ? d : 0.0);
           const sec = v & 3;
           const env = ((sec === 0) ? e0 : ((sec === 1) ? e1 : ((sec === 2) ? e2 : e3))) * gate;
-          const targetF = this.padTarget[v]; this.padCurFreqs[v] += 0.0008 * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
+          const targetF = this.padTarget[v]; this.padCurFreqs[v] += this.padGlide * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
           const pst = this.padSt[v];
           const wL1 = this.vrs(1, false, this.padPhases[v], pst), wR1 = this.vrs(1, true, this.padPhases[v], pst);
           const wL2 = this.vrs(1, false, this.padDetune[v], pst), wR2 = this.vrs(1, true, this.padDetune[v], pst);
@@ -550,7 +556,7 @@ class LichProcessor extends AudioWorkletProcessor {
           const sL = 0.65 * wL1 + 0.35 * wR2, sR = 0.65 * wR1 + 0.35 * wL2;
           padL += sL * env * (sec < 2 ? 1.0 : 0.38);
           padR += sR * env * (sec >= 2 ? 1.0 : 0.38);
-          const fv = (sec === 0) ? (f * 0.5) : f;
+          const fv = ((sec === 0) ? (f * 0.5) : f) * this.padVib[v];
           { const q1 = this.padPhases[v] + fv * 0.9955 * invSr; this.padPhases[v] = q1 >= 1.0 ? q1 - 1.0 : q1; }
           { const q2 = this.padDetune[v] + fv * 1.0045 * invSr; this.padDetune[v] = q2 >= 1.0 ? q2 - 1.0 : q2; }
         }
