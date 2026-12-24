@@ -78,6 +78,8 @@ if ('serviceWorker' in navigator) {
   .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
   .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
   .key.active { background:#f59e0b !important; color:#09090b !important; }
+  .module.rhythm { border-color:#b4690e; box-shadow: inset 4px 0 0 #f59e0b; }
+  .module.rhythm .mod-hdr { color:#fbbf24; }
 </style>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -147,15 +149,23 @@ if ('serviceWorker' in navigator) {
     </div>
   </div>
 
-  <div class="module">
+  <div class="module rhythm">
     <div class="mod-hdr">
-      <span>909 KICK · 4-ENGINE MIXER · CLOCK</span>
+      <span>RHYTHM SECTION · 909 KICK · HATS · ECHO · CLOCK</span>
       <span>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6,0.20)">SOFT 909</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2,0.55)">TEKNO PUNCH</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4,0.85)">HARD RAVE</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(39,85,4.2,2.6,0.10)">SUB RUMBLE</button>
       </span>
+    </div>
+    <div class="knobs-grid" id="knobs-rhythm"></div>
+  </div>
+
+  <div class="module">
+    <div class="mod-hdr">
+      <span>4-ENGINE MIXER · VOICES · FORMULAS</span>
+      <span>Φ · Li_s · ζ</span>
     </div>
     <div class="knobs-grid" id="knobs-mix"></div>
   </div>
@@ -207,20 +217,20 @@ const knobSpecs = [
   { id:'morph',  grp:'morph', lbl:'MORPH A↔B',  sub:'Interpola Φ(A→B)', min:0.0, max:1.0, val:0.0, dec:2, wasm:false },
   { id:'mxAmt',  grp:'morph', lbl:'MATRIX AMT', sub:'Profondità Mod', min:0.0, max:1.0, val:0.55, dec:2, wasm:false },
   { id:'r',      grp:'lerch', lbl:'RADIUS |z|', sub:'Eulero r·e^iθ', min:0.10, max:0.985, val:0.94, dec:3, wasm:true },
-  { id:'sr',     grp:'lerch', lbl:'RE(s) σ',    sub:'Pendenza (a+k)^-σ', min:0.50, max:16.00, val:1.35, dec:2, wasm:true },
+  { id:'sr',     grp:'lerch', lbl:'SLOPE σ',    sub:'6.02σ dB/ott. (a+k)^-σ', min:0.50, max:16.00, val:1.35, dec:2, wasm:true, fmt: v => (6.0206 * v).toFixed(1) + ' dB/oct' },
   { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-40.0, max:40.0, val:4.50, dec:2, wasm:true },
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
-  { id:'cutoff', grp:'lerch', lbl:'CUTOFF Hz',  sub:'Filtro 24dB/oct', min:80, max:16000, val:14000, dec:0, wasm:false },
-  { id:'reso',   grp:'lerch', lbl:'RESONANCE',  sub:'Picco Acido 303', min:0.0, max:0.92, val:0.15, dec:2, wasm:false },
+  { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:80, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
+  { id:'reso',   grp:'lerch', lbl:'GIBBS',      sub:'0 Fejér ↔ 1 somma parziale', min:0.0, max:1.0, val:0.5, dec:2, wasm:false },
   { id:'zspan',  grp:'lerch', lbl:'ZETA Δτ',    sub:'Zoom Linea ζ', min:0.40, max:28.0, val:14.0, dec:2, wasm:true },
-  { id:'kvol',   grp:'mix',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
-  { id:'hvol',   grp:'mix',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
+  { id:'kvol',   grp:'rhythm',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
+  { id:'hvol',   grp:'rhythm',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
   { id:'padvol', grp:'mix',   lbl:'PAD Φ',      sub:'Slot 1 Vol', min:0.0, max:1.0, val:0.52, dec:2, wasm:false },
   { id:'polyvol',grp:'mix',   lbl:'POLYLOG Li', sub:'Slot 3 Vol', min:0.0, max:0.24, val:0.09, dec:2, wasm:false },
   { id:'gain',   grp:'mix',   lbl:'LEAD/ACID',  sub:'Slot 2 Vol', min:0.00, max:0.65, val:0.26, dec:2, wasm:false },
-  { id:'echo',   grp:'mix',   lbl:'PING-PONG',  sub:'Dub Delay', min:0.0, max:0.65, val:0.28, dec:2, wasm:false },
-  { id:'bpm',    grp:'mix',   lbl:'TEMPO BPM',  sub:'Master Clock', min:100, max:175, val:140, dec:0, wasm:false },
+  { id:'echo',   grp:'rhythm',   lbl:'PING-PONG',  sub:'Dub Delay', min:0.0, max:0.65, val:0.28, dec:2, wasm:false },
+  { id:'bpm',    grp:'rhythm',   lbl:'TEMPO BPM',  sub:'Master Clock', min:100, max:175, val:140, dec:0, wasm:false },
   { id:'padVoices',grp:'mix', lbl:'PAD VOICES', sub:'Polifonia 1..32', min:1, max:32, val:8, dec:0, wasm:false },
   { id:'choirLaw', grp:'mix', lbl:'CHOIR LAW',  sub:'0:Hrm 1:γ_n 2:ℙ 3:argΦ', min:0, max:3, val:1, dec:0, wasm:true },
   { id:'padTone',grp:'mix',   lbl:'PAD TIMBRE', sub:'0:Org 1:Chr 2:Str 3:Drn', min:0, max:3, val:0, dec:0, wasm:false },
@@ -237,15 +247,15 @@ const knobSpecs = [
   { id:'arpDiv', grp:'mix',   lbl:'ARP/SEQ TIME',sub:'0:2/4 1:1/4 2:3/16 3:1/8 4:1/16', min:0, max:4, val:4, dec:0, wasm:false },
   { id:'att',    grp:'mix',   lbl:'ATTACK',     sub:'Env Salita (s)', min:0.01, max:0.50, val:0.025, dec:3, wasm:false },
   { id:'rel',    grp:'mix',   lbl:'RELEASE',    sub:'Env Coda (s)', min:0.03, max:1.50, val:0.18, dec:2, wasm:false },
-  { id:'ksub',   grp:'mix',   lbl:'909 SUB f₀', sub:'Frequenza Hz', min:35, max:70, val:47, dec:0, wasm:false },
-  { id:'kpunch', grp:'mix',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
-  { id:'katt',   grp:'mix',   lbl:'909 ATTACK', sub:'TR-8 Beater Click', min:0.00, max:1.00, val:0.45, dec:2, wasm:false },
-  { id:'kdec',   grp:'mix',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
-  { id:'kdrv',   grp:'mix',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
-  { id:'hgroove',grp:'mix',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
-  { id:'hcdec',  grp:'mix',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
-  { id:'hodec',  grp:'mix',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
-  { id:'htone',  grp:'mix',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false }
+  { id:'ksub',   grp:'rhythm',   lbl:'909 SUB f₀', sub:'Frequenza Hz', min:35, max:70, val:47, dec:0, wasm:false },
+  { id:'kpunch', grp:'rhythm',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
+  { id:'katt',   grp:'rhythm',   lbl:'909 ATTACK', sub:'TR-8 Beater Click', min:0.00, max:1.00, val:0.45, dec:2, wasm:false },
+  { id:'kdec',   grp:'rhythm',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
+  { id:'kdrv',   grp:'rhythm',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
+  { id:'hgroove',grp:'rhythm',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
+  { id:'hcdec',  grp:'rhythm',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
+  { id:'hodec',  grp:'rhythm',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
+  { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false }
 ];
 
 const state = {}, knobEls = {};
@@ -257,13 +267,13 @@ knobSpecs.forEach(k => {
   const dial = document.createElement('div'); dial.className = 'knob';
   const lbl = document.createElement('div'); lbl.className = 'k-lbl'; lbl.textContent = k.lbl;
   const sub = document.createElement('div'); sub.className = 'k-sub'; sub.textContent = k.sub;
-  const val = document.createElement('div'); val.className = 'k-val'; val.textContent = k.val.toFixed(k.dec);
+  const val = document.createElement('div'); val.className = 'k-val'; val.textContent = k.fmt ? k.fmt(k.val) : k.val.toFixed(k.dec);
   wrap.append(dial, lbl, sub, val); host.appendChild(wrap);
   knobEls[k.id] = { dial, val, spec: k };
   const setAngle = () => {
     const norm = (state[k.id] - k.min) / (k.max - k.min);
     dial.style.transform = `rotate(${-135 + norm * 270}deg)`;
-    val.textContent = state[k.id].toFixed(k.dec);
+    val.textContent = k.fmt ? k.fmt(state[k.id]) : state[k.id].toFixed(k.dec);
   };
   setAngle(); knobEls[k.id].refresh = setAngle;
   const startDrag = (startY, touchId = null) => {
@@ -414,7 +424,14 @@ function pushSlotToWorklet(slot) {
   if (!node) return;
   const pL = Module._get_slot_L_ptr(slot), pR = Module._get_slot_R_ptr(slot);
   const L = new Float32Array(Module.HEAPF32.buffer, pL, N), R = new Float32Array(Module.HEAPF32.buffer, pR, N);
-  node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R) });
+  const NLV = Module._get_num_levels ? Module._get_num_levels() : 0;
+  if (NLV) {
+    const lv = (ptr) => new Float32Array(new Float32Array(Module.HEAPF32.buffer, ptr, NLV * N));
+    node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R),
+      fL: lv(Module._get_levF_L_ptr(slot)), fR: lv(Module._get_levF_R_ptr(slot)), sL: lv(Module._get_levS_L_ptr(slot)), sR: lv(Module._get_levS_R_ptr(slot)) });
+  } else {
+    node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R) });
+  }
   if (slot === targetSlot) drawScope(L, R);
 }
 
