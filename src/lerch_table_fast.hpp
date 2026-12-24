@@ -10,6 +10,7 @@
 // has the same coefficients for every j: they are computed once (one exp and one log per term, not per term and per point), added modulo N,
 // and one FFT of length N gives the N values. At r = 0.99 this is 1400 terms and one FFT instead of 1024 evaluations of the series.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <vector>
@@ -134,6 +135,48 @@ inline cd zeta_half_line(double t)
       n_pow *= inv_n2;
    }
    return sum;
+}
+
+// The band-limited tables (the cutoff of the synth is the order of truncation of the series). The table x_j = Phi(r exp(i theta_j)) is a trigonometric
+// polynomial, x = sum_k h_k exp(i k theta): its harmonics are the terms of the Lerch series, so that the partial sum Phi_K is the table with the harmonics
+// above K removed. For each level l, with K_l = floor(512 2^(-l/2)) harmonics, two tables are made from the spectrum of x, one for each end of the window:
+//   Fejer  w_k = 1 - k / (K + 1)   (the mean of the partial sums: positive kernel, no ringing),
+//   sharp  w_k = 1                 (the partial sum itself: Dirichlet kernel, Gibbs overshoot near the edge).
+// The window is linear in q, so that the table for any q in [0, 1] is (1 - q) fejer + q sharp: the synth blends them in real time.
+constexpr int LEVELS = 19;
+
+inline int level_k(int l)
+{
+   const int k = static_cast<int>(std::floor(512.0 * std::pow(2.0, -0.5 * static_cast<double>(l)) + 1e-9));
+   return k < 1 ? 1 : k;
+}
+
+// out_fejer and out_sharp have LEVELS * n floats (level l at l * n); n is a power of two (1024) and K_l <= n / 2.
+inline void band_limited_levels(const double* x, std::size_t n, float* out_fejer, float* out_sharp)
+{
+   std::vector<cd> big_x(n), y(n);
+   for (std::size_t j = 0; j < n; ++j)
+      big_x[j] = cd(x[j], 0.0);
+   fft_plus(big_x);
+   for (int l = 0; l < LEVELS; ++l)
+   {
+      const std::size_t kk = static_cast<std::size_t>(level_k(l));
+      for (int variant = 0; variant < 2; ++variant)
+      {
+         std::fill(y.begin(), y.end(), cd(0.0, 0.0));
+         y[0] = std::conj(big_x[0]);
+         for (std::size_t k = 1; k <= kk; ++k)
+         {
+            const double w = variant == 0 ? 1.0 - static_cast<double>(k) / (static_cast<double>(kk) + 1.0) : 1.0;
+            y[k] = std::conj(big_x[k]) * w;
+            y[n - k] = std::conj(big_x[n - k]) * w;
+         }
+         fft_plus(y);
+         float* out = (variant == 0 ? out_fejer : out_sharp) + static_cast<std::size_t>(l) * n;
+         for (std::size_t j = 0; j < n; ++j)
+            out[j] = static_cast<float>(y[j].real() / static_cast<double>(n));
+      }
+   }
 }
 
 } // namespace lerch_table

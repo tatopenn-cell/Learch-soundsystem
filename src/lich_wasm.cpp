@@ -9,6 +9,9 @@ constexpr double PI = 3.14159265358979323846;
 constexpr int TABLE_SIZE = 1024, SCAN_SIZE = 256, NUM_SLOTS = 4;
 
 static float g_table_L[NUM_SLOTS][TABLE_SIZE], g_table_R[NUM_SLOTS][TABLE_SIZE];
+// the band-limited tables (levels of truncation of the series, two windows: Fejer and sharp), see lerch_table_fast.hpp
+static float g_levF_L[NUM_SLOTS][lerch_table::LEVELS * TABLE_SIZE], g_levF_R[NUM_SLOTS][lerch_table::LEVELS * TABLE_SIZE];
+static float g_levS_L[NUM_SLOTS][lerch_table::LEVELS * TABLE_SIZE], g_levS_R[NUM_SLOTS][lerch_table::LEVELS * TABLE_SIZE];
 static float g_zeta_re[SCAN_SIZE], g_zeta_im[SCAN_SIZE], g_hardy_z[SCAN_SIZE], g_tele[8], g_choir[256], g_choir_w[256];
 
 // zeta(1/2 + i t) by the Euler-Maclaurin formula of lerch_table_fast.hpp (std only; branch 10 marks it in the telemetry): exact to 1e-11 on the
@@ -32,6 +35,12 @@ EMSCRIPTEN_KEEPALIVE int get_table_size() { return TABLE_SIZE; }
 EMSCRIPTEN_KEEPALIVE int get_scan_size() { return SCAN_SIZE; }
 EMSCRIPTEN_KEEPALIVE float* get_slot_L_ptr(int s) { return g_table_L[s & 3]; }
 EMSCRIPTEN_KEEPALIVE float* get_slot_R_ptr(int s) { return g_table_R[s & 3]; }
+EMSCRIPTEN_KEEPALIVE int get_num_levels() { return lerch_table::LEVELS; }
+EMSCRIPTEN_KEEPALIVE int get_level_k(int l) { return lerch_table::level_k(l); }
+EMSCRIPTEN_KEEPALIVE float* get_levF_L_ptr(int s) { return g_levF_L[s & 3]; }
+EMSCRIPTEN_KEEPALIVE float* get_levF_R_ptr(int s) { return g_levF_R[s & 3]; }
+EMSCRIPTEN_KEEPALIVE float* get_levS_L_ptr(int s) { return g_levS_L[s & 3]; }
+EMSCRIPTEN_KEEPALIVE float* get_levS_R_ptr(int s) { return g_levS_R[s & 3]; }
 EMSCRIPTEN_KEEPALIVE float* get_zeta_re_ptr() { return g_zeta_re; }
 EMSCRIPTEN_KEEPALIVE float* get_zeta_im_ptr() { return g_zeta_im; }
 EMSCRIPTEN_KEEPALIVE float* get_hardy_z_ptr() { return g_hardy_z; }
@@ -92,7 +101,10 @@ EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re
     mL /= TABLE_SIZE; mR /= TABLE_SIZE;
     double amp = 1e-12;
     for (int i = 0; i < TABLE_SIZE; ++i) { tL[i] -= mL; tR[i] -= mR; amp = std::max(amp, std::max(std::abs(tL[i]), std::abs(tR[i]))); }
-    for (int i = 0; i < TABLE_SIZE; ++i) { g_table_L[slot][i] = (float)(tL[i] / amp); g_table_R[slot][i] = (float)(tR[i] / amp); }
+    static double xL[TABLE_SIZE], xR[TABLE_SIZE];
+    for (int i = 0; i < TABLE_SIZE; ++i) { xL[i] = tL[i] / amp; xR[i] = tR[i] / amp; g_table_L[slot][i] = (float)xL[i]; g_table_R[slot][i] = (float)xR[i]; }
+    lerch_table::band_limited_levels(xL, TABLE_SIZE, g_levF_L[slot], g_levS_L[slot]);
+    lerch_table::band_limited_levels(xR, TABLE_SIZE, g_levF_R[slot], g_levS_R[slot]);
 }
 
 EMSCRIPTEN_KEEPALIVE void compute_choir_ratios(int mode, double s_im) {

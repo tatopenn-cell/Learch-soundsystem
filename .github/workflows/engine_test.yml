@@ -2,9 +2,9 @@ name: Engine test
 on:
   push:
     branches: [ main ]
-    paths: [ 'src/**', 'vst3/src/**', 'tests/**', '.github/workflows/engine_test.yml' ]
+    paths: [ 'src/**', 'vst3/src/**', 'tests/**', 'preview_src/**', '.github/workflows/engine_test.yml' ]
   pull_request:
-    paths: [ 'src/**', 'vst3/src/**', 'tests/**' ]
+    paths: [ 'src/**', 'vst3/src/**', 'tests/**', 'preview_src/**' ]
   workflow_dispatch:
 
 jobs:
@@ -16,3 +16,9 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -I src -I vst3/src tests/engine_test.cpp -o engine_test
       - name: Run it
         run: ./engine_test
+      - name: Dump the tables of the WASM source (native build, the shim of emscripten.h)
+        run: |
+          g++ -std=c++17 -O2 -I tests -I src tests/dump_tables.cpp -o dump_tables
+          ./dump_tables
+      - name: Render notes through the worklet (cutoff = truncation of the series, no aliasing)
+        run: node tests/worklet_render_test.js tables.bin

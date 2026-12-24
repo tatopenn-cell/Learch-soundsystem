@@ -74,6 +74,39 @@ int main()
       }
       check(worst < 1e-9, "complex s and a against the series", worst, 1e-9);
    }
+   // the band-limited tables: the level l, sharp, is the partial sum of the first K_l terms of the series, and the Fejer one has the weights 1 - k / (K + 1)
+   {
+      const cd s(1.5, 2.0), a(1.2, 0.3);
+      const double r = 0.9;
+      lerch_table::direct_circle(r, 0.0, s, a, n, t.data());
+      std::vector<double> x(n);
+      const cd c0 = std::exp(-s * std::log(a));
+      for (std::size_t j = 0; j < n; ++j)
+         x[j] = (t[j] - c0).real();
+      std::vector<float> fe(std::size_t(lerch_table::LEVELS) * n), sh(std::size_t(lerch_table::LEVELS) * n);
+      lerch_table::band_limited_levels(x.data(), n, fe.data(), sh.data());
+      for (int l : {0, 4, 9, 14, 18})
+      {
+         const int kk = lerch_table::level_k(l);
+         double worst_sharp = 0, worst_fejer = 0, peak = 0;
+         for (std::size_t j = 0; j < n; ++j)
+         {
+            const double th = 2 * PI * double(j) / double(n);
+            cd sum_sharp = 0, sum_fejer = 0;
+            for (int k = 1; k <= kk; ++k)
+            {
+               const cd term = std::exp(-s * std::log(a + double(k))) * std::pow(r, k) * std::polar(1.0, k * th);
+               sum_sharp += term;
+               sum_fejer += term * (1.0 - double(k) / (kk + 1.0));
+            }
+            peak = std::max(peak, std::abs(sum_sharp.real()));
+            worst_sharp = std::max(worst_sharp, std::abs(sh[std::size_t(l) * n + j] - sum_sharp.real()));
+            worst_fejer = std::max(worst_fejer, std::abs(fe[std::size_t(l) * n + j] - sum_fejer.real()));
+         }
+         check(worst_sharp < 1e-5 * peak + 1e-9, "level table, sharp window = partial sum", worst_sharp / peak, 1e-5);
+         check(worst_fejer < 1e-5 * peak + 1e-9, "level table, Fejer window", worst_fejer / peak, 1e-5);
+      }
+   }
    // zeta on the critical line against Arb
    struct Z { double t, re, im; };
    const Z zs[] = {{0.0, -1.460354508809587, 0.0}, {10.0, 1.54489522029675, -0.115336465271273}, {100.0, 2.69261988568132, -0.0203860296025982}, {1000.0, 0.356334367194396, 0.931997831232994}};

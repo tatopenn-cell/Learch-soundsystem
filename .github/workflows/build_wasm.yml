@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ 'src/**', '.github/workflows/build_wasm.yml' ]
+    paths: [ 'src/**', 'preview_src/**', '.github/workflows/build_wasm.yml' ]
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
           mkdir -p preview
           em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
             -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -s ALLOW_MEMORY_GROWTH=1 -o preview/lich_engine.js
-          cp index.html lich_worklet.js preview/
+          cp preview_src/index.html preview_src/lich_worklet.js preview/
           ls -l preview
       - name: Commit the preview
         run: |
