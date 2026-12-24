@@ -188,4 +188,16 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   const top = row.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]).sort((x, y) => x - y).join(',');
   check(top === '3,11,14', `offbeat bass: the three strongest sixteenths are ${top} (recorded 3,11,14)`);
 }
+{
+  const pad = (mode, extra) => renderSetup(p => { p.kbTargets = 0; p.padOn = true; p.padVol = 0.5; p.smPadVol = 0.5; p.padMode = mode; if (extra) extra(p); }, 60, 1.6);
+  const vio = pad(1), r = rms(vio, 0, 2400) / rms(vio, 57600, 72000);
+  check(r < 0.2, `violins: level in the first 50 ms / after 1.2 s = ${r.toFixed(3)} (slow attack)`);
+  const q = new P(); for (let s = 0; s < 4; s++) q.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+  q.padMode = 1; q.padOn = true; q.process([], [[new Float32Array(128), new Float32Array(128)]]);
+  let vmin = 9, vmax = 0; for (let v = 0; v < 8; v++) { vmin = Math.min(vmin, q.padVib[v]); vmax = Math.max(vmax, q.padVib[v]); }
+  check(vmax - vmin > 0.002 && vmax < 1.01 && vmin > 0.99, `violins: vibrato out of phase between voices (pitch factor ${vmin.toFixed(4)}..${vmax.toFixed(4)})`);
+  const lo = pad(2, p => { p.stepPos = 0; }), hi = pad(2, p => { p.stepPos = 32; });
+  const rr = hf(hi, 57600, 76800) / hf(lo, 57600, 76800);
+  check(rr > 2, `acid drone: brightness with the sweep open / closed = ${rr.toFixed(1)}`);
+}
 process.exit(failures ? 1 : 0);
