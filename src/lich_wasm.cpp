@@ -1,9 +1,9 @@
-#define LERCH_PHI_NATIVE_USE_BOOST
 #include <algorithm>
 #include <cmath>
 #include <complex>
 #include <emscripten/emscripten.h>
 #include "lerch_phi_native.hpp"
+#include "lerch_table_fast.hpp"
 
 constexpr double PI = 3.14159265358979323846;
 constexpr int TABLE_SIZE = 1024, SCAN_SIZE = 256, NUM_SLOTS = 4;
@@ -11,19 +11,13 @@ constexpr int TABLE_SIZE = 1024, SCAN_SIZE = 256, NUM_SLOTS = 4;
 static float g_table_L[NUM_SLOTS][TABLE_SIZE], g_table_R[NUM_SLOTS][TABLE_SIZE];
 static float g_zeta_re[SCAN_SIZE], g_zeta_im[SCAN_SIZE], g_hardy_z[SCAN_SIZE], g_tele[8], g_choir[256], g_choir_w[256];
 
+// zeta(1/2 + i t) by the Euler-Maclaurin formula of lerch_table_fast.hpp (std only; branch 10 marks it in the telemetry): exact to 1e-11 on the
+// whole line, where the eta function through the Lerch transcendent (tolerance 1e-4) was refused at about one point in five.
 static inline std::pair<std::complex<double>, lerch_native::lp_result> eval_zeta_crit(double t) {
-    using cd = std::complex<double>;
-    cd s(0.5, t), den = cd(1.0, 0.0) - std::pow(cd(2.0, 0.0), cd(1.0, 0.0) - s);
-    auto res = lerch_native::lp_phi(cd(-1.0, 0.0), s, cd(1.0, 0.0), 1e-4);
-    if (res.ok && std::isfinite(res.value.real())) return {res.value / den, res};
-    auto f = [&](double d) {
-        cd sd(0.5, t + d), dd = cd(1.0, 0.0) - std::pow(cd(2.0, 0.0), cd(1.0, 0.0) - sd);
-        auto r = lerch_native::lp_phi(cd(-1.0, 0.0), sd, cd(1.0, 0.0), 1e-4);
-        return std::make_pair(r.ok ? r.value / dd : cd(0.0, 0.0), r);
-    };
-    auto [z1, r1] = f(-0.08); auto [z2, r2] = f(0.08);
-    res.ok = r1.ok && r2.ok; res.branch = r1.branch;
-    return {0.5 * (z1 + z2), res};
+    const std::complex<double> z = lerch_table::zeta_half_line(t);
+    lerch_native::lp_result res{};
+    res.ok = true; res.value = z; res.branch = 10;
+    return {z, res};
 }
 
 static inline double hardy_theta(double t) {
@@ -74,12 +68,24 @@ EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re
         z_mod = std::clamp(std::abs(zc), 0.02, 2.5); z_arg = std::arg(zc);
     }
     double mL = 0.0, mR = 0.0, tL[TABLE_SIZE], tR[TABLE_SIZE];
+    const double r_eff = (slot == 2) ? std::clamp(r * (0.72 + 0.28 * std::tanh(z_mod)), 0.1, 1.45) : r;
+    const double delta = (slot >= 1) ? 0.35 * z_arg : 0.0;
+    // inside the unit circle all the points come from the series, with one FFT; where it does not converge or cancels, point by point
+    static cd phi_circle[TABLE_SIZE];
+    bool fast = false;
+#ifndef LERCH_TABLE_NO_FAST
+    if (r_eff <= 0.995 && lerch_table::direct_circle(r_eff, delta, s, a, TABLE_SIZE, phi_circle)) fast = true;
+#endif
     for (int i = 0; i < TABLE_SIZE; ++i) {
         double th = (2.0 * PI * i) / TABLE_SIZE;
-        double r_eff = (slot == 2) ? std::clamp(r * (0.72 + 0.28 * std::tanh(z_mod)), 0.1, 1.45) : r;
-        cd z = std::polar(r_eff, th + (slot >= 1 ? 0.35 * z_arg : 0.0));
-        auto res = lerch_native::lp_phi(z, s, a, 1e-6);
-        cd v = res.ok ? ((mode == 1) ? (z * res.value) : (res.value - dc)) : cd(0.0, 0.0);
+        cd z = std::polar(r_eff, th + delta);
+        cd v;
+        if (fast) {
+            v = (mode == 1) ? (z * phi_circle[i]) : (phi_circle[i] - dc);
+        } else {
+            auto res = lerch_native::lp_phi(z, s, a, 1e-6);
+            v = res.ok ? ((mode == 1) ? (z * res.value) : (res.value - dc)) : cd(0.0, 0.0);
+        }
         if (slot >= 1) v *= std::polar(1.0, z_arg * std::sin(th));
         tL[i] = v.real(); tR[i] = v.imag(); mL += tL[i]; mR += tR[i];
     }

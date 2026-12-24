@@ -1,0 +1,18 @@
+name: Engine test
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'src/**', 'vst3/src/**', 'tests/**', '.github/workflows/engine_test.yml' ]
+  pull_request:
+    paths: [ 'src/**', 'vst3/src/**', 'tests/**' ]
+  workflow_dispatch:
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the std-only test of the engine and of the table of the plug-in
+        run: g++ -std=c++17 -O2 -Wall -Wextra -I src -I vst3/src tests/engine_test.cpp -o engine_test
+      - name: Run it
+        run: ./engine_test

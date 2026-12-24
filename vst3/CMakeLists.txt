@@ -30,7 +30,7 @@ target_sources(LerchSOUNDSYSTEM PRIVATE
     src/PluginEditor.cpp
 )
 
-target_include_directories(LerchSOUNDSYSTEM PRIVATE src)
+target_include_directories(LerchSOUNDSYSTEM PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 target_compile_definitions(LerchSOUNDSYSTEM PUBLIC
     JUCE_WEB_BROWSER=0

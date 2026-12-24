@@ -68,6 +68,8 @@ The four slots occupy distinct frequency bands and rhythmic spaces so they never
 
 ```bash
 em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
-  -s EXPORTED_FUNCTIONS='["_get_table_size","_get_slot_L_ptr","_get_slot_R_ptr","_compute_slot"]' \
-  -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -o lich_engine.js
+  -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -s ALLOW_MEMORY_GROWTH=1 -o lich_engine.js
 ```
+
+Only the C++17 standard library and Emscripten are needed (no Boost). The workflow `.github/workflows/build_wasm.yml` builds the same into `preview/` (open `/preview/` on the site to listen to a new engine before it replaces the root files). The std-only test of the engine is `tests/engine_test.cpp` (workflow `engine_test.yml`): `g++ -std=c++17 -O2 -I src -I vst3/src tests/engine_test.cpp -o engine_test && ./engine_test`.
+

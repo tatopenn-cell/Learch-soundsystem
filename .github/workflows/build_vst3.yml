@@ -2,7 +2,7 @@ name: Build VST3
 on:
   push:
     branches: [ main ]
-    paths: [ 'vst3/**' ]
+    paths: [ 'vst3/**', 'src/**' ]
   workflow_dispatch:
 
 permissions:
