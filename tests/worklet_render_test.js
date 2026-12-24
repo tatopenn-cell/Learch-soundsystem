@@ -135,12 +135,29 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   check(Number.isFinite(r) && r > 1e-3, `keyboard on ${name}: rms ${r.toExponential(2)} (plays with the layer switched off)`);
 }
 {
-  const q = new P(); let rests = 0, mirror = 0, lo = 999, hi = 0; const seen = new Set();
-  for (const bank of [q.loopBank, q.polyBank]) for (const pat of bank) {
-    seen.add(pat.join(','));
-    if (pat.slice(0, 8).join() === pat.slice(8).join()) mirror++;
+  const q = new P();
+  for (let s = 0; s < 4; s++) q.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+  q.spec(0);
+  const rk = q.specRank[0].slice(0, 3).join(',');
+  check(rk === '1,2,3', `spectrum of the table of slot 0 ranks the harmonics 1,2,3 first, as (a+k)^-s r^k decays: ${rk}`);
+  let rests = 0, lo = 999, hi = 0; const seen = new Set();
+  for (const slot of [2, 3]) for (let id = 0; id < 65; id++) {
+    const pat = q.lerchPattern(slot, id, slot === 2 ? 36 : 57); seen.add(slot + ':' + pat.join(','));
     for (const n of pat) { if (n === null) rests++; else { lo = Math.min(lo, n); hi = Math.max(hi, n); } }
   }
-  check(mirror === 0 && rests > 100 && seen.size === 130 && lo >= 36 && hi <= 100, `banks: 65 acid + 65 polylog patterns all different (${seen.size}), rests ${rests}, none repeats its own half, notes ${lo}..${hi}`);
+  check(seen.size >= 110 && rests > 150 && lo >= 36 && hi < 100, `patterns from the tables: ${seen.size} different of 130, rests ${rests}, notes ${lo.toFixed(1)}..${hi.toFixed(1)}`);
+  const pcs = new Set(); for (let id = 0; id < 65; id++) for (const n of q.lerchPattern(2, id, 36)) if (n !== null) pcs.add(Math.round(((n - q.tonicMidi(36)) % 12 + 12) % 12 * 100) / 100);
+  const ots = new Set(q.OT.map(r => Math.round(12 * Math.log2(r) * 100) / 100));
+  check([...pcs].every(x => ots.has(x)), `every note is the tonic times a degree of the overtone scale (${[...pcs].sort((x, y) => x - y).join(' ')} semitones)`);
+  q.heldNotes = [62]; q.holdOn = false;
+  const tn = q.tonicMidi(36), pat = q.lerchPattern(2, 3, 36).filter(n => n !== null);
+  check(tn % 12 === 2 && pat.every(n => ots.has(Math.round(((n - tn) % 12 + 12) % 12 * 100) / 100)), `holding D puts the tonic on D (${tn}) and the acid line on its overtone scale`);
+}
+{
+  const x = renderSetup(p => { p.padOn = true; p.padVol = 0.5; p.smPadVol = 0.5; p.padGateOn = true; p.kbTargets = 0; p.playing = true; p.bpm = 140; }, 60, 4.0);
+  const step = Math.floor(SR * 60 / 140 / 4), r = [];
+  for (let n = 4; n < 28; n++) r.push(rms(x, n * step + Math.floor(step * 0.4), n * step + Math.floor(step * 0.8)));
+  const mx = Math.max(...r), mn = Math.min(...r);
+  check(mn < 0.3 * mx, `pad gate from the modulus of the table: the pad level between 16th steps goes from ${mn.toExponential(1)} to ${mx.toExponential(1)}`);
 }
 process.exit(failures ? 1 : 0);
