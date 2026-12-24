@@ -60,7 +60,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.cosT = new Float64Array(1024); this.sinT = new Float64Array(1024);
     for (let i = 0; i < 1024; i++) { this.cosT[i] = Math.cos(2.0 * Math.PI * i / 1024.0); this.sinT[i] = Math.sin(2.0 * Math.PI * i / 1024.0); }
     this.patCache = [null, null, null, null]; this.padGateOn = true; this.padGateEnv = 1.0; this.padGateTarget = 1.0;
-    this.OT = [1, 9 / 8, 5 / 4, 11 / 8, 3 / 2, 13 / 8, 7 / 4, 15 / 8];
+    this.SC = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 15 / 8];
 
     this.polyDec = 0.99965; this.polyIdx = 0; this.polyVol = 0.24;
     this.polyPhase = 0.0; this.polyEnv = 0.0; this.polyFreq = 587.33;
@@ -185,7 +185,7 @@ class LichProcessor extends AudioWorkletProcessor {
     else { this.spec(1); pc = Math.min(11, Math.floor((Math.atan2(this.specIm[1][1], this.specRe[1][1]) + Math.PI) / (2.0 * Math.PI) * 12.0)); }
     return lo + (((pc - lo) % 12) + 12) % 12;
   }
-  // 16 steps from 16 points of the circle of a table: the phase picks the degree of the overtone scale (1, 9/8, 5/4, 11/8, 3/2, 13/8, 7/4, 15/8), the modulus the octave and the rests
+  // 16 steps from 16 points of the circle of a table: the phase picks the degree of the harmonic minor scale in just intonation (1, 9/8, 6/5, 4/3, 3/2, 8/5, 15/8), the modulus the octave and the rests
   lerchPattern(slot, id, lo) {
     const tonic = this.tonicMidi(lo), key = this.tabV[slot] + '|' + id + '|' + tonic, c = this.patCache[slot];
     if (c && c.key === key) return c.notes;
@@ -196,8 +196,8 @@ class LichProcessor extends AudioWorkletProcessor {
     const notes = [];
     for (let n = 0; n < 16; n++) {
       if (mag[n] < lowM) { notes.push(null); continue; }
-      const deg = Math.min(7, Math.floor((arg[n] + Math.PI) / (2.0 * Math.PI) * 8.0));
-      notes.push(tonic + 12.0 * Math.log2(this.OT[deg]) + (mag[n] >= highM ? 12.0 : 0.0));
+      const deg = Math.min(6, Math.floor((arg[n] + Math.PI) / (2.0 * Math.PI) * 7.0));
+      notes.push(tonic + 12.0 * Math.log2(this.SC[deg]) + (mag[n] >= highM ? 12.0 : 0.0));
     }
     this.patCache[slot] = { key, notes };
     return notes;
@@ -381,7 +381,7 @@ class LichProcessor extends AudioWorkletProcessor {
     }
     this.spec(1);
     const rk = this.specRank[1];
-    const padRoot = 440.0 * Math.pow(2.0, (this.tonicMidi(33) - 69.0) / 12.0) * (rk.length ? this.fold(rk[cPick]) : 1.0);
+    const padRoot = 440.0 * Math.pow(2.0, (this.tonicMidi(33) - 69.0) / 12.0) * (rk.length ? this.SC[(rk[cPick] - 1) % 7] : 1.0);
     const padFreqs = [padRoot];
 
     const smCoeff = 0.0025; // ~8ms smoothing continuo a 48 kHz
