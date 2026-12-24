@@ -147,11 +147,11 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   }
   check(seen.size >= 110 && rests > 150 && lo >= 36 && hi < 100, `patterns from the tables: ${seen.size} different of 130, rests ${rests}, notes ${lo.toFixed(1)}..${hi.toFixed(1)}`);
   const pcs = new Set(); for (let id = 0; id < 65; id++) for (const n of q.lerchPattern(2, id, 36)) if (n !== null) pcs.add(Math.round(((n - q.tonicMidi(36)) % 12 + 12) % 12 * 100) / 100);
-  const ots = new Set(q.OT.map(r => Math.round(12 * Math.log2(r) * 100) / 100));
-  check([...pcs].every(x => ots.has(x)), `every note is the tonic times a degree of the overtone scale (${[...pcs].sort((x, y) => x - y).join(' ')} semitones)`);
+  const ots = new Set(q.SC.map(r => Math.round(12 * Math.log2(r) * 100) / 100));
+  check([...pcs].every(x => ots.has(x)), `every note is the tonic times a degree of the harmonic minor scale (${[...pcs].sort((x, y) => x - y).join(' ')} semitones)`);
   q.heldNotes = [62]; q.holdOn = false;
   const tn = q.tonicMidi(36), pat = q.lerchPattern(2, 3, 36).filter(n => n !== null);
-  check(tn % 12 === 2 && pat.every(n => ots.has(Math.round(((n - tn) % 12 + 12) % 12 * 100) / 100)), `holding D puts the tonic on D (${tn}) and the acid line on its overtone scale`);
+  check(tn % 12 === 2 && pat.every(n => ots.has(Math.round(((n - tn) % 12 + 12) % 12 * 100) / 100)), `holding D puts the tonic on D (${tn}) and the acid line on its harmonic minor scale`);
 }
 {
   const x = renderSetup(p => { p.padOn = true; p.padVol = 0.5; p.smPadVol = 0.5; p.padGateOn = true; p.kbTargets = 0; p.playing = true; p.bpm = 140; }, 60, 4.0);
