@@ -18,6 +18,8 @@ int main()
       std::fwrite(get_levF_R_ptr(p.slot), sizeof(float), NL * 1024, o);
       std::fwrite(get_levS_L_ptr(p.slot), sizeof(float), NL * 1024, o);
       std::fwrite(get_levS_R_ptr(p.slot), sizeof(float), NL * 1024, o);
+      std::fwrite(get_levE_L_ptr(p.slot), sizeof(float), NL * 1024, o);
+      std::fwrite(get_levE_R_ptr(p.slot), sizeof(float), NL * 1024, o);
    }
    std::fclose(o);
    std::printf("levels %d; K: ", NL); for (int l = 0; l < NL; ++l) std::printf("%d ", get_level_k(l)); std::printf("\n");

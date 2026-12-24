@@ -83,28 +83,31 @@ int main()
       const cd c0 = std::exp(-s * std::log(a));
       for (std::size_t j = 0; j < n; ++j)
          x[j] = (t[j] - c0).real();
-      std::vector<float> fe(std::size_t(lerch_table::LEVELS) * n), sh(std::size_t(lerch_table::LEVELS) * n);
-      lerch_table::band_limited_levels(x.data(), n, fe.data(), sh.data());
+      std::vector<float> fe(std::size_t(lerch_table::LEVELS) * n), sh(std::size_t(lerch_table::LEVELS) * n), em(std::size_t(lerch_table::LEVELS) * n);
+      lerch_table::band_limited_levels(x.data(), n, fe.data(), sh.data(), em.data());
       for (int l : {0, 4, 9, 14, 18})
       {
          const int kk = lerch_table::level_k(l);
-         double worst_sharp = 0, worst_fejer = 0, peak = 0;
+         double worst_sharp = 0, worst_fejer = 0, worst_emph = 0, peak = 0;
          for (std::size_t j = 0; j < n; ++j)
          {
             const double th = 2 * PI * double(j) / double(n);
-            cd sum_sharp = 0, sum_fejer = 0;
+            cd sum_sharp = 0, sum_fejer = 0, sum_emph = 0;
             for (int k = 1; k <= kk; ++k)
             {
                const cd term = std::exp(-s * std::log(a + double(k))) * std::pow(r, k) * std::polar(1.0, k * th);
                sum_sharp += term;
                sum_fejer += term * (1.0 - double(k) / (kk + 1.0));
+               sum_emph += term * std::pow(double(k) / kk, 6.0);
             }
             peak = std::max(peak, std::abs(sum_sharp.real()));
             worst_sharp = std::max(worst_sharp, std::abs(sh[std::size_t(l) * n + j] - sum_sharp.real()));
             worst_fejer = std::max(worst_fejer, std::abs(fe[std::size_t(l) * n + j] - sum_fejer.real()));
+            worst_emph = std::max(worst_emph, std::abs(em[std::size_t(l) * n + j] - sum_emph.real()));
          }
          check(worst_sharp < 1e-5 * peak + 1e-9, "level table, sharp window = partial sum", worst_sharp / peak, 1e-5);
          check(worst_fejer < 1e-5 * peak + 1e-9, "level table, Fejer window", worst_fejer / peak, 1e-5);
+         check(worst_emph < 1e-5 * peak + 1e-9, "level table, emphasis window", worst_emph / peak, 1e-5);
       }
    }
    // zeta on the critical line against Arb

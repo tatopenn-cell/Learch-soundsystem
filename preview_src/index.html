@@ -222,7 +222,7 @@ const knobSpecs = [
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
   { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:80, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
-  { id:'reso',   grp:'lerch', lbl:'GIBBS',      sub:'0 Fejér ↔ 1 somma parziale', min:0.0, max:1.0, val:0.5, dec:2, wasm:false },
+  { id:'reso',   grp:'lerch', lbl:'GIBBS',      sub:'0 Fejér · 1 somma parziale · 2 picco', min:0.0, max:2.0, val:1.0, dec:2, wasm:false },
   { id:'zspan',  grp:'lerch', lbl:'ZETA Δτ',    sub:'Zoom Linea ζ', min:0.40, max:28.0, val:14.0, dec:2, wasm:true },
   { id:'kvol',   grp:'rhythm',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
   { id:'hvol',   grp:'rhythm',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
@@ -428,7 +428,8 @@ function pushSlotToWorklet(slot) {
   if (NLV) {
     const lv = (ptr) => new Float32Array(new Float32Array(Module.HEAPF32.buffer, ptr, NLV * N));
     node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R),
-      fL: lv(Module._get_levF_L_ptr(slot)), fR: lv(Module._get_levF_R_ptr(slot)), sL: lv(Module._get_levS_L_ptr(slot)), sR: lv(Module._get_levS_R_ptr(slot)) });
+      fL: lv(Module._get_levF_L_ptr(slot)), fR: lv(Module._get_levF_R_ptr(slot)), sL: lv(Module._get_levS_L_ptr(slot)), sR: lv(Module._get_levS_R_ptr(slot)),
+      eL: lv(Module._get_levE_L_ptr(slot)), eR: lv(Module._get_levE_R_ptr(slot)) });
   } else {
     node.port.postMessage({ type: 'slotTable', slot, L: new Float32Array(L), R: new Float32Array(R) });
   }

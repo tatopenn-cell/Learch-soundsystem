@@ -142,7 +142,9 @@ inline cd zeta_half_line(double t)
 // above K removed. For each level l, with K_l = floor(512 2^(-l/2)) harmonics, two tables are made from the spectrum of x, one for each end of the window:
 //   Fejer  w_k = 1 - k / (K + 1)   (the mean of the partial sums: positive kernel, no ringing),
 //   sharp  w_k = 1                 (the partial sum itself: Dirichlet kernel, Gibbs overshoot near the edge).
-// The window is linear in q, so that the table for any q in [0, 1] is (1 - q) fejer + q sharp: the synth blends them in real time.
+// The window is linear in q, so that the table for any q in [0, 1] is (1 - q) fejer + q sharp: the synth blends them in real time. A third window,
+//   emphasis  w_k = (k / K)^6      (weight near the edge only),
+// added to the sharp table with a gain beyond q = 1, gives a peak at the cutoff: sharp + (q - 1) 4 emphasis.
 constexpr int LEVELS = 19;
 
 inline int level_k(int l)
@@ -151,8 +153,8 @@ inline int level_k(int l)
    return k < 1 ? 1 : k;
 }
 
-// out_fejer and out_sharp have LEVELS * n floats (level l at l * n); n is a power of two (1024) and K_l <= n / 2.
-inline void band_limited_levels(const double* x, std::size_t n, float* out_fejer, float* out_sharp)
+// out_fejer, out_sharp and out_emph have LEVELS * n floats (level l at l * n); n is a power of two (1024) and K_l <= n / 2.
+inline void band_limited_levels(const double* x, std::size_t n, float* out_fejer, float* out_sharp, float* out_emph)
 {
    std::vector<cd> big_x(n), y(n);
    for (std::size_t j = 0; j < n; ++j)
@@ -161,18 +163,19 @@ inline void band_limited_levels(const double* x, std::size_t n, float* out_fejer
    for (int l = 0; l < LEVELS; ++l)
    {
       const std::size_t kk = static_cast<std::size_t>(level_k(l));
-      for (int variant = 0; variant < 2; ++variant)
+      for (int variant = 0; variant < 3; ++variant)
       {
          std::fill(y.begin(), y.end(), cd(0.0, 0.0));
          y[0] = std::conj(big_x[0]);
          for (std::size_t k = 1; k <= kk; ++k)
          {
-            const double w = variant == 0 ? 1.0 - static_cast<double>(k) / (static_cast<double>(kk) + 1.0) : 1.0;
+            const double xk = static_cast<double>(k) / static_cast<double>(kk);
+            const double w = variant == 0 ? 1.0 - static_cast<double>(k) / (static_cast<double>(kk) + 1.0) : (variant == 1 ? 1.0 : std::pow(xk, 6.0));
             y[k] = std::conj(big_x[k]) * w;
             y[n - k] = std::conj(big_x[n - k]) * w;
          }
          fft_plus(y);
-         float* out = (variant == 0 ? out_fejer : out_sharp) + static_cast<std::size_t>(l) * n;
+         float* out = (variant == 0 ? out_fejer : (variant == 1 ? out_sharp : out_emph)) + static_cast<std::size_t>(l) * n;
          for (std::size_t j = 0; j < n; ++j)
             out[j] = static_cast<float>(y[j].real() / static_cast<double>(n));
       }
