@@ -97,4 +97,50 @@ for (const [midi, lo, hi] of [[57, 300, 16000], [69, 800, 16000]]) {
   if (!ok) failures++;
   console.log((ok ? 'ok   ' : 'FAIL ') + `GIBBS on the harmonic at the cutoff: Fejer to sharp +${d01.toFixed(1)} dB (expected 14), sharp to peak +${d12.toFixed(1)} dB (expected 14)`);
 }
+
+// a note rendered with a setup of the processor: the output as one channel
+function renderSetup(setup, midi, seconds) {
+  const p = new P();
+  for (let s = 0; s < 4; s++) p.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+  p.playing = false; p.reso = 1.0; p.smReso = 1.0;
+  setup(p);
+  p.port.onmessage({ data: { type: 'noteOn', midi } });
+  const blocks = Math.floor(SR * seconds / 128), out = new Float32Array(blocks * 128);
+  for (let b = 0; b < blocks; b++) {
+    const L = new Float32Array(128), R = new Float32Array(128);
+    p.process([], [[L, R]]);
+    for (let i = 0; i < 128; i++) out[b * 128 + i] = L[i] + R[i];
+  }
+  return out;
+}
+const rms = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+const hf = (x, a, b) => { let s = 0; for (let i = a + 1; i < b; i++) { const d = x[i] - x[i - 1]; s += d * d; } return s / (b - a); };
+function check(ok, text) { if (!ok) failures++; console.log((ok ? 'ok   ' : 'FAIL ') + text); }
+{
+  const open = renderSetup(p => { p.cutoff = 16000; p.smCutoff = 16000; }, 57, 1.0), shut = renderSetup(p => { p.cutoff = 20; p.smCutoff = 20; }, 57, 1.0);
+  const d = db(rms(shut, 24000, 48000), rms(open, 24000, 48000));
+  check(d < -80, `cutoff at the minimum (20 Hz) on note 57: ${d.toFixed(1)} dB against the open cutoff (silent)`);
+  const half = renderSetup(p => { p.cutoff = 100; p.smCutoff = 100; }, 69, 1.0), full = renderSetup(p => { p.cutoff = 16000; p.smCutoff = 16000; }, 69, 1.0);
+  const d2 = db(rms(half, 24000, 48000), rms(full, 24000, 48000));
+  check(d2 < -60, `cutoff at 100 Hz on note 69 (440 Hz): ${d2.toFixed(1)} dB (fundamental above the cutoff is gone)`);
+}
+{
+  const eg = renderSetup(p => { p.cutoff = 300; p.smCutoff = 300; p.egAmt = 4.0; p.egDec = 0.2; }, 45, 1.0), flat = renderSetup(p => { p.cutoff = 300; p.smCutoff = 300; }, 45, 1.0);
+  const r1 = hf(eg, 2000, 8000) / hf(eg, 36000, 46000), r0 = hf(flat, 2000, 8000) / hf(flat, 36000, 46000);
+  check(r1 > 1.8 && r0 < 1.3, `EG of the cutoff (4 octaves, 0.2 s): brightness at the start / at the end ${r1.toFixed(1)} (without EG ${r0.toFixed(2)})`);
+}
+for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
+  const x = renderSetup(p => { p.kbTargets = bit; p.padOn = false; p.polyOn = false; p.kickOn = false; p.padVol = 0.5; p.smPadVol = 0.5; p.polyVol = 0.5; p.smPolyVol = 0.5; p.kickVol = 0.75; p.smKickVol = 0.75; }, 57, 0.6);
+  const r = rms(x, 2000, 20000);
+  check(Number.isFinite(r) && r > 1e-3, `keyboard on ${name}: rms ${r.toExponential(2)} (plays with the layer switched off)`);
+}
+{
+  const q = new P(); let rests = 0, mirror = 0, lo = 999, hi = 0; const seen = new Set();
+  for (const bank of [q.loopBank, q.polyBank]) for (const pat of bank) {
+    seen.add(pat.join(','));
+    if (pat.slice(0, 8).join() === pat.slice(8).join()) mirror++;
+    for (const n of pat) { if (n === null) rests++; else { lo = Math.min(lo, n); hi = Math.max(hi, n); } }
+  }
+  check(mirror === 0 && rests > 100 && seen.size === 130 && lo >= 36 && hi <= 100, `banks: 65 acid + 65 polylog patterns all different (${seen.size}), rests ${rests}, none repeats its own half, notes ${lo}..${hi}`);
+}
 process.exit(failures ? 1 : 0);

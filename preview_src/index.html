@@ -74,6 +74,8 @@ if ('serviceWorker' in navigator) {
   .mx-cell { height:22px; background:#1c1c20; border:1px solid #303036; border-radius:3px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:monospace; font-size:0.68rem; color:#52525b; }
   .mx-cell.pos { background:#78350f; border-color:#a1a1aa; color:#fef3c7; box-shadow:0 0 8px rgba(245,158,11,0.45); }
   .mx-cell.neg { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 8px rgba(239,68,68,0.45); }
+  .kbbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  .kblbl { font-size:0.66rem; color:#a1a1aa; font-weight:700; }
   .keys { display:flex; gap:3px; height:68px; touch-action:none; }
   .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
   .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
@@ -205,6 +207,15 @@ if ('serviceWorker' in navigator) {
         <button id="arpOct4" class="hw" style="padding:3px 7px;font-size:0.63rem;" onclick="setArpOctBtn(4)">OCT 4</button>
     </div>
   </div>
+  <div class="kbbar">
+    <span class="kblbl">TASTIERA E ARP SUONANO:</span>
+    <button id="kbT1" class="hw on" onclick="toggleKbT(1)">LEAD</button>
+    <button id="kbT2" class="hw" onclick="toggleKbT(2)">PAD</button>
+    <button id="kbT4" class="hw" onclick="toggleKbT(4)">POLY</button>
+    <button id="kbT8" class="hw" onclick="toggleKbT(8)">CASSA</button>
+    <span class="kblbl" style="margin-left:14px">OTTAVA</span>
+    <button class="hw" onclick="setKbOct(-1)">−</button><span id="kbOctV" class="kblbl" style="min-width:22px;text-align:center">0</span><button class="hw" onclick="setKbOct(1)">+</button>
+  </div>
   <div class="keys" id="keyboard"></div>
 </div>
 <script src="lich_engine.js?v=281"></script>
@@ -221,7 +232,9 @@ const knobSpecs = [
   { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-40.0, max:40.0, val:4.50, dec:2, wasm:true },
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
-  { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:80, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
+  { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:20, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
+  { id:'egamt',  grp:'lerch', lbl:'EG CUTOFF',   sub:'apertura per nota (ottave)', min:0.0, max:6.0, val:0.0, dec:1, wasm:false, fmt: v => v.toFixed(1) + ' oct' },
+  { id:'egdec',  grp:'lerch', lbl:'EG DECAY',    sub:'chiusura del cutoff', min:0.03, max:2.0, val:0.25, dec:2, wasm:false, fmt: v => v.toFixed(2) + ' s' },
   { id:'reso',   grp:'lerch', lbl:'GIBBS',      sub:'0 Fejér · 1 somma parziale · 2 picco', min:0.0, max:2.0, val:1.0, dec:2, wasm:false },
   { id:'zspan',  grp:'lerch', lbl:'ZETA Δτ',    sub:'Zoom Linea ζ', min:0.40, max:28.0, val:14.0, dec:2, wasm:true },
   { id:'kvol',   grp:'rhythm',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
@@ -442,7 +455,7 @@ function sendParamsToWorklet() {
   if (!node) return;
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }
 
@@ -609,8 +622,12 @@ notes.forEach(([midi, name, key, black]) => {
   d.addEventListener('touchcancel', () => noteOff(midi));
   kb.appendChild(d); keyMap[key.toLowerCase()] = midi;
 });
-function noteOn(m) { document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m}); }
-function noteOff(m) { document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); }
+let kbT = 1, kbOct = 0;
+const sent = {};
+function toggleKbT(b) { const n = kbT ^ b; if (!n) return; kbT = n; for (const k of [1, 2, 4, 8]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); sendParamsToWorklet(); }
+function setKbOct(d) { kbOct = Math.max(-3, Math.min(3, kbOct + d)); document.getElementById('kbOctV').textContent = (kbOct > 0 ? '+' : '') + kbOct; }
+function noteOn(m) { if (sent[m] !== undefined) return; const mm = m + 12 * kbOct; sent[m] = mm; document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:mm}); }
+function noteOff(m) { if (sent[m] === undefined) return; const mm = sent[m]; delete sent[m]; document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:mm}); }
 window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
 window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
 if (navigator.requestMIDIAccess) {
