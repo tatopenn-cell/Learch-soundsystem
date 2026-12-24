@@ -1,4 +1,4 @@
-function mkSt() { return { c: 0, p: 0, f: 1.0, gs: 1.0, gt: 1.0, midi: 0, freq: 0.0, phase: 0.0, env: 0.0, gate: false, auto: false, eg: 0.0 }; }
+function mkSt() { return { c: 0, p: 0, f: 1.0, gs: 1.0, gt: 1.0, midi: 0, freq: 0.0, phase: 0.0, env: 0.0, gate: false, auto: false, eg: 0.0, acc: 0, slideTo: 0.0 }; }
 class LichProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -59,7 +59,9 @@ class LichProcessor extends AudioWorkletProcessor {
     this.tabV = [0, 0, 0, 0]; this.specV = [-1, -1, -1, -1]; this.specRe = [0, 1, 2, 3].map(() => new Float64Array(32)); this.specIm = [0, 1, 2, 3].map(() => new Float64Array(32)); this.specMag = [0, 1, 2, 3].map(() => new Float64Array(32)); this.specRank = [[], [], [], []];
     this.cosT = new Float64Array(1024); this.sinT = new Float64Array(1024);
     for (let i = 0; i < 1024; i++) { this.cosT[i] = Math.cos(2.0 * Math.PI * i / 1024.0); this.sinT[i] = Math.sin(2.0 * Math.PI * i / 1024.0); }
-    this.patCache = [null, null, null, null]; this.padGateOn = true; this.padGateEnv = 1.0; this.padGateTarget = 1.0;
+    this.kHarm = 64.0;
+    this.bassOn = false; this.bassVol = 0.9; this.smBassVol = 0.9; this.bassSt = mkSt(); this.bassPhase = 0.0; this.bassFreq = 98.0; this.bassEnv = 0.0; this.bassEnvS = 0.0; this.bassDecK = Math.exp(-1.0 / (0.075 * sampleRate));
+    this.padTones = [110.0, 132.0, 165.0]; this.kbTones = [220.0, 264.0, 330.0]; this.padTarget = new Float64Array(32).fill(110.0); this.padDecayK = 0.9999; this.patCache = [null, null, null, null]; this.padGateOn = true; this.padGateEnv = 1.0; this.padGateTarget = 1.0;
     this.SC = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 15 / 8];
 
     this.polyDec = 0.99965; this.polyIdx = 0; this.polyVol = 0.24;
@@ -123,7 +125,7 @@ class LichProcessor extends AudioWorkletProcessor {
       } else if (m.type === 'env') {
         this.attack = Math.max(0.005, m.attack); this.release = Math.max(0.02, m.release); this.gain = m.gain;
       } else if (m.type === 'kickParams') {
-        this.kSub = m.kSub; this.kPunch = m.kPunch; this.kDecay = m.kDecay; this.kDrive = m.kDrive; if (m.kAttack !== undefined) this.kAttack = m.kAttack;
+        this.kSub = m.kSub; this.kPunch = m.kPunch; this.kDecay = m.kDecay; this.kDrive = m.kDrive; if (m.kAttack !== undefined) this.kAttack = m.kAttack; if (m.kHarm !== undefined) this.kHarm = m.kHarm;
       } else if (m.type === 'matrix') {
         if (m.grid) this.matrixGrid.set(m.grid);
         if (m.amount !== undefined) this.matrixAmt = m.amount;
@@ -133,7 +135,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
         this.echoAmt = m.echoAmt; if (m.cutoff !== undefined) this.cutoff = m.cutoff; if (m.reso !== undefined) this.reso = m.reso;
-        if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
+        if (m.bassOn !== undefined) this.bassOn = !!m.bassOn; if (m.bassVol !== undefined) this.bassVol = m.bassVol; if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
       } else if (m.type === 'seq') {
         if (m.playing && !this.playing) { this.stepPos = 0.0; this.lastStep = -1; }
         this.playing = m.playing;
@@ -156,11 +158,11 @@ class LichProcessor extends AudioWorkletProcessor {
     };
   }
 
-  triggerVoice(midi, auto) {
+  triggerVoice(midi, auto, acc) {
     const freq = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
     if (!auto) this.voices = this.voices.filter(v => v.midi !== midi);
     if (this.voices.length >= 64) this.voices.shift();
-    const nv = mkSt(); nv.midi = midi; nv.freq = freq; nv.gate = true; nv.auto = auto; nv.eg = 1.0; nv.c = -1; this.voices.push(nv);
+    const nv = mkSt(); nv.midi = midi; nv.freq = freq; nv.gate = true; nv.auto = auto; nv.eg = 1.0; nv.acc = acc ? 1 : 0; nv.c = -1; this.voices.push(nv);
   }
   // c_k of a slot for k = 0..31 (the DFT of the table), and the harmonics 1..16 ranked by magnitude
   spec(s) {
@@ -185,7 +187,7 @@ class LichProcessor extends AudioWorkletProcessor {
     else { this.spec(1); pc = Math.min(11, Math.floor((Math.atan2(this.specIm[1][1], this.specRe[1][1]) + Math.PI) / (2.0 * Math.PI) * 12.0)); }
     return lo + (((pc - lo) % 12) + 12) % 12;
   }
-  // 16 steps from 16 points of the circle of a table: the phase picks the degree of the harmonic minor scale in just intonation (1, 9/8, 6/5, 4/3, 3/2, 8/5, 15/8), the modulus the octave and the rests
+  // 16 steps from 16 points of the circle of a table: the phase picks the degree of the harmonic minor scale in just intonation (1, 9/8, 6/5, 4/3, 3/2, 8/5, 15/8) and the octave (sin of the phase), the modulus the rests and the accents, a small step of the phase makes a slide
   lerchPattern(slot, id, lo) {
     const tonic = this.tonicMidi(lo), key = this.tabV[slot] + '|' + id + '|' + tonic, c = this.patCache[slot];
     if (c && c.key === key) return c.notes;
@@ -193,11 +195,13 @@ class LichProcessor extends AudioWorkletProcessor {
     const mag = [], arg = [];
     for (let n = 0; n < 16; n++) { const j = (off + stride * n * 64) & 1023; mag.push(Math.hypot(L[j], R[j])); arg.push(Math.atan2(R[j], L[j])); }
     const srt = mag.slice().sort((x, y) => x - y), lowM = srt[4], highM = srt[12];
-    const notes = [];
+    const notes = []; notes.acc = []; notes.sld = [];
     for (let n = 0; n < 16; n++) {
-      if (mag[n] < lowM) { notes.push(null); continue; }
+      if (mag[n] < lowM) { notes.push(null); notes.acc.push(false); notes.sld.push(false); continue; }
       const deg = Math.min(6, Math.floor((arg[n] + Math.PI) / (2.0 * Math.PI) * 7.0));
-      notes.push(tonic + 12.0 * Math.log2(this.SC[deg]) + (mag[n] >= highM ? 12.0 : 0.0));
+      notes.push(tonic + 12.0 * Math.log2(this.SC[deg]) + (Math.sin(arg[n]) > 0.8 ? 12.0 : 0.0));
+      notes.acc.push(mag[n] >= highM);
+      notes.sld.push(n > 0 && notes[n - 1] !== null && notes[n - 1] !== notes[n] && Math.abs(arg[n] - arg[n - 1]) < 0.7);
     }
     this.patCache[slot] = { key, notes };
     return notes;
@@ -211,12 +215,12 @@ class LichProcessor extends AudioWorkletProcessor {
   }
   updPadHeld() { this.padKbHeld = (this.kbTargets & 2) !== 0 && (this.holdOn ? this.latchNotes.length : this.heldNotes.length) > 0; }
   // one note to the instruments chosen for the keys (1 lead, 2 pad, 4 poly, 8 kick): the keyboard and the arpeggiator share them
-  playNote(midi, auto) {
+  playNote(midi, auto, acc) {
     const t = this.kbTargets, freq = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
-    if (t & 1) this.triggerVoice(midi, auto);
+    if (t & 1) this.triggerVoice(midi, auto, acc);
     if (t & 2) {
-      if (this.padKbG < 0.01 && !this.padOn) for (let v = 0; v < 32; v++) this.padCurFreqs[v] = freq * this.choirRatios[v];
-      this.padKbF = freq; this.padKbHeld = true;
+      if (this.padKbG < 0.01 && !this.padOn) for (let v = 0; v < 32; v++) this.padCurFreqs[v] = freq * [1.0, 1.2, 1.5][v % 3];
+      this.padKbF = freq; this.kbTones = [freq, freq * 1.2, freq * 1.5]; this.padKbHeld = true;
     }
     if (t & 4) { this.polyFreq = freq; this.polyEnv = 1.0; this.polyEg = 1.0; this.polyKb = true; }
     if (t & 8) { this.kickKbF = Math.min(170.0, Math.max(32.0, freq * 0.25)); this.kickKb = true; this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; }
@@ -228,17 +232,29 @@ class LichProcessor extends AudioWorkletProcessor {
   onClockStep(step) {
     if (step === 0) this.barCount++;
     this.padStep++;
-    this.padGateTarget = (this.padGateOn && !this.padGatePattern()[step & 15]) ? 0.0 : 1.0;
+    if (this.bassOn && (step === 3 || step === 11 || step === 14)) { this.bassFreq = 440.0 * Math.pow(2.0, (this.tonicMidi(43) - 69.0) / 12.0); this.bassEnv = step === 3 ? 0.58 : 1.0; }
+    if (!this.padGateOn) this.padGateTarget = 1.0;
+    else if (this.padGatePattern()[step & 15] && !(this.kickOn && this.playing && step % 4 === 0)) this.padGateTarget = 1.0;
 
     const metDivs = new Array(8, 4, 3, 2, 1);
     const arpStepDiv = metDivs[this.arpDiv % 5] || 1;
 
     if (step % arpStepDiv === 0) {
-      for (const v of this.voices) if (v.auto) v.gate = false;
+      if (!this.loopOn) for (const v of this.voices) if (v.auto) v.gate = false;
       if (this.loopOn) {
         const octShift = (Math.max(1, Math.round(this.arpOct)) - 2) * 12;
-        const nb = this.lerchPattern(2, this.loopPat % 65, 36)[(this.loopIdx++) & 15];
-        if (nb !== null) this.playNote(nb + octShift, true);
+        const pat = this.lerchPattern(2, this.loopPat % 65, 36), ii = (this.loopIdx++) & 15, nb = pat[ii];
+        let slid = false;
+        if (nb !== null && pat.sld[ii] && (this.kbTargets & 1)) {
+          for (let q = this.voices.length - 1; q >= 0; q--) {
+            const v = this.voices[q];
+            if (v.auto && v.gate) { v.slideTo = 440.0 * Math.pow(2.0, (nb + octShift - 69) / 12.0); v.acc = pat.acc[ii] ? 1 : 0; slid = true; break; }
+          }
+        }
+        if (!slid) {
+          for (const v of this.voices) if (v.auto) v.gate = false;
+          if (nb !== null) this.playNote(nb + octShift, true, pat.acc[ii]);
+        }
       } else if (this.arpOn) {
         const src = this.holdOn ? this.latchNotes : this.heldNotes;
         if (src.length > 0) {
@@ -351,16 +367,17 @@ class LichProcessor extends AudioWorkletProcessor {
       } }
     const egK = Math.exp(-len / (sampleRate * Math.max(0.01, this.egDec)));
     this.polyEg *= egK;
-    const egOf = (e) => Math.pow(2.0, this.egAmt * e);
+    const egOf = (e, ac) => Math.pow(2.0, (this.egAmt + 1.5 * (ac || 0)) * e);
     const kb = this.kickKbF > 0.0 ? this.kickKbF : this.smKSub, fk0 = kb + this.smKPunch * 1.2 + 60.0;
-    this.setLv(this.kickSt, this.levelX(fk0, this.smCutoff), this.gainForFc(fk0, this.smCutoff));
+    this.setLv(this.kickSt, this.levelX(kb, Math.min(this.smCutoff, this.kHarm * kb)), this.gainForFc(fk0, this.smCutoff));
     { const fq = this.polyFreq * 1.01, fc = this.smCutoff * egOf(this.polyEg); this.setLv(this.polySt, this.levelX(fq, fc), this.gainForFc(fq, fc)); }
     for (let i = 0; i < this.voices.length; i++) {
       const vo = this.voices[i], fq = vo.freq * 1.03;
       vo.eg *= egK;
-      const fc = this.smCutoff * egOf(vo.eg), x = this.levelX(fq, fc), g = this.gainForFc(fq, fc);
+      const fc = this.smCutoff * egOf(vo.eg, vo.acc), x = this.levelX(fq, fc), g = this.gainForFc(fq, fc);
       if (vo.c < 0) { const l = Math.min(18, Math.ceil(x - 1e-9)); vo.c = l; vo.p = l; vo.f = 1.0; vo.gs = g; vo.gt = g; } else this.setLv(vo, x, g);
     }
+    { const fq = this.bassFreq * 1.01, fc = Math.min(this.smCutoff, 3000.0); this.setLv(this.bassSt, this.levelX(fq, fc), this.gainForFc(fq, fc)); }
     const fcPad = this.smCutoff * Math.pow(2.0, 0.75 * this.padModLast);
     for (let v = 0; v < 32; v++) { const fq = this.padCurFreqs[v] * ((v & 3) === 0 ? 0.5 : 1.0) * 1.0045; this.setLv(this.padSt[v], this.levelX(fq, fcPad), this.gainForFc(fq, fcPad)); }
 
@@ -381,14 +398,21 @@ class LichProcessor extends AudioWorkletProcessor {
     }
     this.spec(1);
     const rk = this.specRank[1];
-    const padRoot = 440.0 * Math.pow(2.0, (this.tonicMidi(33) - 69.0) / 12.0) * (rk.length ? this.SC[(rk[cPick] - 1) % 7] : 1.0);
-    const padFreqs = [padRoot];
+    const tonicHz = 440.0 * Math.pow(2.0, (this.tonicMidi(45) - 69.0) / 12.0), dg = rk.length ? (rk[cPick] - 1) % 7 : 0;
+    for (let i = 0; i < 3; i++) { const di = dg + 2 * i; this.padTones[i] = tonicHz * this.SC[di % 7] * (di >= 7 ? 2.0 : 1.0); }
+    const tn = (this.padKbHeld || !this.padOn) ? this.kbTones : this.padTones;
+    for (let v = 0; v < 32; v++) {
+      const cr = this.choirRatios[v], lg = Math.log2(cr > 0.0 ? cr : 1.0), ro = Math.round(lg);
+      this.padTarget[v] = tn[v % 3] * Math.pow(2.0, Math.max(-1, Math.min(1, ro)) + 0.04 * (lg - ro));
+    }
+    this.padDecayK = Math.exp(-1.0 / (0.42 * sampleRate * 60.0 / (Math.max(40.0, this.bpm) * 4.0)));
 
     const smCoeff = 0.0025; // ~8ms smoothing continuo a 48 kHz
     for (let n = 0; n < len; n++) {
       this.smKickVol += smCoeff * (this.kickVol - this.smKickVol);
       this.smPadVol  += smCoeff * (this.padVol  - this.smPadVol);
       this.smPolyVol += smCoeff * (this.polyVol - this.smPolyVol);
+      this.smBassVol += smCoeff * (this.bassVol - this.smBassVol);
       this.smGain    += smCoeff * (this.gain    - this.smGain);
       this.smEcho += smCoeff * (this.echoAmt - this.smEcho); this.smCutoff += smCoeff * (this.cutoff - this.smCutoff); this.smReso += smCoeff * (this.reso - this.smReso);
       this.smHatsVol   += smCoeff * (this.hatsVol   - this.smHatsVol);
@@ -452,7 +476,7 @@ class LichProcessor extends AudioWorkletProcessor {
       }
 
       let kickSig = 0.0, sidechain = 1.0;
-      if (((this.playing && this.kickOn) || this.kickKb) && this.kickTime < 0.42) {
+      if (((this.playing && this.kickOn) || this.kickKb) && this.kickTime < Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay)))) {
         const t = this.kickTime;
         const effPunch = Math.max(20.0, this.smKPunch + 95.0 * modKick);
         const effDrive = Math.max(0.8, this.smKDrive + 1.6 * modKick);
@@ -473,7 +497,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (t < 0.18) sidechain = 0.30 + 0.70 * (t / 0.18);
       }
       this.kickTime += 1.0 / sampleRate;
-      if (this.kickKb && this.kickTime >= 0.42) { this.kickKb = false; this.kickKbF = 0.0; }
+      if (this.kickKb && this.kickTime >= Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay)))) { this.kickKb = false; this.kickKbF = 0.0; }
 
       let hatSig = 0.0;
       if (this.playing && this.hatsOn && this.hatEnv > 0.0003) {
@@ -497,7 +521,8 @@ class LichProcessor extends AudioWorkletProcessor {
       }
 
       let padL = 0.0, padR = 0.0;
-      this.padGateEnv += (this.padGateTarget - this.padGateEnv) * (this.padGateTarget > this.padGateEnv ? 0.02 : 0.0009);
+      if (this.padGateOn && this.playing) this.padGateTarget *= this.padDecayK; else this.padGateTarget = 1.0;
+      this.padGateEnv += (this.padGateTarget - this.padGateEnv) * 0.02;
       this.padKbG += 0.0012 * ((this.padKbHeld ? 1.0 : 0.0) - this.padKbG);
       if (this.padOn || this.padKbG > 0.001) {
         const padGk = (this.padOn ? 1.0 : this.padKbG) * (this.padOn && this.padGateOn ? this.padGateEnv : 1.0);
@@ -517,7 +542,7 @@ class LichProcessor extends AudioWorkletProcessor {
           const gate = d >= 1.0 ? 1.0 : (d > 0.0 ? d : 0.0);
           const sec = v & 3;
           const env = ((sec === 0) ? e0 : ((sec === 1) ? e1 : ((sec === 2) ? e2 : e3))) * gate;
-          const targetF = ((this.padKbHeld || !this.padOn) ? this.padKbF : padFreqs[0]) * this.choirRatios[v]; this.padCurFreqs[v] += 0.0008 * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
+          const targetF = this.padTarget[v]; this.padCurFreqs[v] += 0.0008 * (targetF - this.padCurFreqs[v]); const f = this.padCurFreqs[v];
           const pst = this.padSt[v];
           const wL1 = this.vrs(1, false, this.padPhases[v], pst), wR1 = this.vrs(1, true, this.padPhases[v], pst);
           const wL2 = this.vrs(1, false, this.padDetune[v], pst), wR2 = this.vrs(1, true, this.padDetune[v], pst);
@@ -545,8 +570,10 @@ class LichProcessor extends AudioWorkletProcessor {
         if (!v.gate && v.env <= 0.0001) { this.voices.splice(i, 1); continue; }
         activeWeight += v.env;
         if (v.c < 0) { const l0 = this.levelFor(v.freq * 1.03); v.c = l0; v.p = l0; v.f = 1.0; v.gs = 1.0; v.gt = 1.0; }
-        leadL += this.vrs(2, false, v.phase, v) * v.env;
-        leadR += this.vrs(2, true, v.phase, v) * v.env;
+        if (v.slideTo > 0.0) { v.freq += (v.slideTo - v.freq) * 0.001; if (Math.abs(v.slideTo - v.freq) < 0.05) { v.freq = v.slideTo; v.slideTo = 0.0; } }
+        const ag = 1.0 + 0.45 * v.acc;
+        leadL += this.vrs(2, false, v.phase, v) * v.env * ag;
+        leadR += this.vrs(2, true, v.phase, v) * v.env * ag;
         this.adv(v);
         { const q3 = v.phase + (v.freq * (1.0 + 0.025 * modPitch)) / sampleRate; v.phase = q3 >= 1.0 ? q3 - 1.0 : q3; }
       }
@@ -564,6 +591,16 @@ class LichProcessor extends AudioWorkletProcessor {
       }
       if (this.polyEnv <= 0.001) this.polyKb = false;
 
+      let bassL = 0.0, bassR = 0.0;
+      if (this.bassOn && (this.bassEnv > 0.0005 || this.bassEnvS > 0.0005)) {
+        this.bassEnvS += (this.bassEnv - this.bassEnvS) * 0.03;
+        this.bassEnv *= this.bassDecK;
+        const bg = this.bassEnvS * this.smBassVol * 0.9 * sidechain;
+        bassL = this.vrs(2, false, this.bassPhase, this.bassSt) * bg;
+        bassR = this.vrs(2, true, this.bassPhase, this.bassSt) * bg;
+        this.adv(this.bassSt);
+        const qb = this.bassPhase + this.bassFreq / sampleRate; this.bassPhase = qb >= 1.0 ? qb - 1.0 : qb;
+      }
       const dL = this.delL[this.delIdx], dR = this.delR[this.delIdx];
       this.delL[this.delIdx] = (leadL * 0.4 + polyL + padL * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dR * 0.44;
       this.delR[this.delIdx] = (leadR * 0.4 + polyR + padR * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dL * 0.44;
@@ -573,8 +610,8 @@ class LichProcessor extends AudioWorkletProcessor {
       const panR = Math.min(1.2, Math.max(0.4, 1.0 + 0.5 * modPan));
 
       // 1. Filtra via i sub (<95Hz) dal bus synth così non si scontrano con la cassa
-      const rawSynL = (padL + leadL + polyL + dL) * panL;
-      const rawSynR = (padR + leadR + polyR + dR) * panR;
+      const rawSynL = (padL + leadL + polyL + bassL + dL) * panL;
+      const rawSynR = (padR + leadR + polyR + bassR + dR) * panR;
       this.synHpL += 0.012 * (rawSynL - this.synHpL);
       this.synHpR += 0.012 * (rawSynR - this.synHpR);
       let cleanSynL = (rawSynL - this.synHpL) * 0.78;

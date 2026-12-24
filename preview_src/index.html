@@ -98,6 +98,7 @@ if ('serviceWorker' in navigator) {
       <button id="hatsBtn" class="hw">909 HATS</button>
       <button id="padBtn" class="hw">PAD Φ</button>
       <button id="polyBtn" class="hw">POLYLOG Li<sub>s</sub></button>
+      <button id="bassBtn" class="hw">BASS OFFBEAT</button>
       <button id="arpBtn" class="hw">ARP</button>
       <button id="holdBtn" class="hw">HOLD</button>
       <button id="loopBtn" class="hw">ACID SEQ</button>
@@ -155,6 +156,7 @@ if ('serviceWorker' in navigator) {
     <div class="mod-hdr">
       <span>RHYTHM SECTION · 909 KICK · HATS · ECHO · CLOCK</span>
       <span>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,50,3.0,1.0,0.35,155,1.5)">TEKNO 155 SUB</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6,0.20)">SOFT 909</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2,0.55)">TEKNO PUNCH</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4,0.85)">HARD RAVE</button>
@@ -221,6 +223,7 @@ if ('serviceWorker' in navigator) {
 <script src="lich_engine.js?v=281"></script>
 <script>
 let ctx, node, N = 1024;
+let bassOn = false;
 let playing = true, holdOn = false, kickOn = false, hatsOn = false, padOn = false, polyOn = false, arpOn = false, loopOn = false, loopPat = 0, polyPat = 0;
 let wasmDirty = false, wasmBusy = false;
 
@@ -240,6 +243,7 @@ const knobSpecs = [
   { id:'kvol',   grp:'rhythm',   lbl:'909 LEVEL',  sub:'Cassa Re(Φ)', min:0.0, max:1.0, val:0.75, dec:2, wasm:false },
   { id:'hvol',   grp:'rhythm',   lbl:'909 HATS',   sub:'Livello Piatti', min:0.0, max:1.0, val:0.26, dec:2, wasm:false },
   { id:'padvol', grp:'mix',   lbl:'PAD Φ',      sub:'Slot 1 Vol', min:0.0, max:1.0, val:0.52, dec:2, wasm:false },
+  { id:'bassvol',grp:'mix',   lbl:'BASS',       sub:'controtempo 3·11·14, tonica di Φ', min:0.0, max:1.0, val:0.9, dec:2, wasm:false },
   { id:'polyvol',grp:'mix',   lbl:'POLYLOG Li', sub:'Slot 3 Vol', min:0.0, max:0.24, val:0.09, dec:2, wasm:false },
   { id:'gain',   grp:'mix',   lbl:'LEAD/ACID',  sub:'Slot 2 Vol', min:0.00, max:0.65, val:0.26, dec:2, wasm:false },
   { id:'echo',   grp:'rhythm',   lbl:'PING-PONG',  sub:'Dub Delay', min:0.0, max:0.65, val:0.28, dec:2, wasm:false },
@@ -264,7 +268,8 @@ const knobSpecs = [
   { id:'ksub',   grp:'rhythm',   lbl:'909 SUB f₀', sub:'Frequenza Hz', min:35, max:70, val:47, dec:0, wasm:false },
   { id:'kpunch', grp:'rhythm',   lbl:'909 PUNCH',  sub:'Sweep ΔHz', min:40, max:260, val:140, dec:0, wasm:false },
   { id:'katt',   grp:'rhythm',   lbl:'909 ATTACK', sub:'TR-8 Beater Click', min:0.00, max:1.00, val:0.45, dec:2, wasm:false },
-  { id:'kdec',   grp:'rhythm',   lbl:'909 DECAY',  sub:'Coda Sub', min:3.0, max:16.0, val:7.8, dec:1, wasm:false },
+  { id:'kdec',   grp:'rhythm',   lbl:'909 DECAY',  sub:'Coda Sub', min:1.5, max:16.0, val:7.8, dec:1, wasm:false },
+  { id:'kharm',  grp:'rhythm',   lbl:'909 ARMONICHE', sub:'K della cassa: k·f₀ ≤ K f₀', min:1.0, max:64.0, val:64, dec:0, wasm:false },
   { id:'kdrv',   grp:'rhythm',   lbl:'909 DRIVE',  sub:'Saturazione', min:1.0, max:4.5, val:2.1, dec:1, wasm:false },
   { id:'hgroove',grp:'rhythm',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'hcdec',  grp:'rhythm',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
@@ -455,8 +460,8 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 function sendParamsToWorklet() {
   if (!node) return;
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
-  node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, padGate: Math.round(state.padgate) });
+  node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
+  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate) });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
 }
 
@@ -507,7 +512,7 @@ function onKnobChange(isWasm) {
 }
 
 function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai }); ['r','sr','si','ar','ai'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(true); }
-function setKickPreset(ksub, kpunch, kdec, kdrv) { Object.assign(state, { ksub, kpunch, kdec, kdrv }); ['ksub','kpunch','kdec','kdrv'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
+function setKickPreset(ksub, kpunch, kdec, kdrv, katt, bpm, kharm) { const o = { ksub, kpunch, kdec, kdrv, kharm: kharm === undefined ? 64 : kharm }; if (katt !== undefined) o.katt = katt; if (bpm !== undefined) o.bpm = bpm; Object.assign(state, o); Object.keys(o).forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
 function syncRhythmButtons() {
   for (let i = 0; i < 8; i++) {
   }
@@ -551,7 +556,7 @@ function toggleBtn(id, getter, setter) {
 }
 toggleBtn('holdBtn', () => holdOn, v => holdOn = v); toggleBtn('kickBtn', () => kickOn, v => kickOn = v);
 toggleBtn('hatsBtn', () => hatsOn, v => hatsOn = v);
-toggleBtn('padBtn', () => padOn, v => padOn = v); toggleBtn('polyBtn', () => polyOn, v => polyOn = v);
+toggleBtn('bassBtn', () => bassOn, v => bassOn = v); toggleBtn('padBtn', () => padOn, v => padOn = v); toggleBtn('polyBtn', () => polyOn, v => polyOn = v);
 toggleBtn('arpBtn', () => arpOn, v => arpOn = v); toggleBtn('loopBtn', () => loopOn, v => loopOn = v);
 
 updateFormulaBox();

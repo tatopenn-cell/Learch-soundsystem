@@ -160,4 +160,32 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   const mx = Math.max(...r), mn = Math.min(...r);
   check(mn < 0.3 * mx, `pad gate from the modulus of the table: the pad level between 16th steps goes from ${mn.toExponential(1)} to ${mx.toExponential(1)}`);
 }
+{
+  const q = new P();
+  for (let s = 0; s < 4; s++) q.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+  let nacc = 0, nsld = 0; for (let id = 0; id < 65; id++) { const pt = q.lerchPattern(2, id, 36); nacc += pt.acc.filter(Boolean).length; nsld += pt.sld.filter(Boolean).length; }
+  check(nacc > 100 && nsld > 20, `acid patterns from the table: accents ${nacc}, slides ${nsld} over 65 patterns`);
+  let slid = 0;
+  for (let id = 0; id < 65 && !slid; id++) {
+    const r = new P(); for (let s = 0; s < 4; s++) r.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+    r.loopOn = true; r.loopPat = id; r.arpDiv = 4;
+    for (let st = 0; st < 16; st++) { r.onClockStep(st); if (r.voices.some(v => v.slideTo > 0)) { slid = 1; break; } }
+  }
+  check(slid === 1, 'a slide moves the held voice to the next note without a new trigger');
+  const z = new P(); for (let s = 0; s < 4; s++) z.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
+  z.padOn = true; z.padVol = 0.5; z.smPadVol = 0.5; z.process([], [[new Float32Array(128), new Float32Array(128)]]);
+  const ton = 440 * Math.pow(2, (z.tonicMidi(45) - 69) / 12), lgs = z.SC.map(r => Math.log2(r));
+  const inSet = (f) => { const l = ((Math.log2(f / ton) % 1) + 1) % 1; return lgs.some(g => Math.abs(g % 1 - l) < 1e-6 || Math.abs((g % 1) - l) < 1e-6); };
+  check(z.padTones.every(inSet) && z.padTones[1] > z.padTones[0] && z.padTones[2] > z.padTones[1], `pad chord: a diatonic triad of the harmonic minor on the degree of the strongest harmonic (${z.padTones.map(f => f.toFixed(1)).join(' ')} Hz)`);
+}
+{
+  const kick = renderSetup(p => { p.kbTargets = 0; p.kSub = p.smKSub = 48; p.kPunch = p.smKPunch = 50; p.kDecay = p.smKDecay = 3.0; p.kDrive = p.smKDrive = 1.0; p.kAttack = p.smKAttack = 0.35; p.kHarm = 1.5; p.kickOn = true; p.playing = true; p.bpm = 155; }, 60, 3.0);
+  const st = Math.floor(SR * 60 / 155 * 2), r = rms(kick, st + Math.floor(0.28 * SR), st + Math.floor(0.32 * SR)) / rms(kick, st, st + Math.floor(0.02 * SR));
+  check(r > 0.35 && r < 0.65, `kick of the recording (48 Hz, decay 3.0, sine with ${1.5} harmonics): level at 300 ms / at 0 ms = ${r.toFixed(2)} (recorded 0.50)`);
+  const bass = renderSetup(p => { p.kbTargets = 0; p.bassOn = true; p.playing = true; p.bpm = 155; }, 60, 12.0);
+  const slot = Math.floor(SR * 60 / 155 / 4), row = [];
+  for (let s = 0; s < 16; s++) { let v = 0; for (let b = 1; b < 6; b++) { const a = (b * 16 + s) * slot; v += rms(bass, a + 200, a + slot); } row.push(v); }
+  const top = row.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]).sort((x, y) => x - y).join(',');
+  check(top === '3,11,14', `offbeat bass: the three strongest sixteenths are ${top} (recorded 3,11,14)`);
+}
 process.exit(failures ? 1 : 0);
