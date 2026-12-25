@@ -99,6 +99,14 @@ if ('serviceWorker' in navigator) {
   .sx-plate { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#f3e6c8; font-family:'Helvetica Neue',Arial,sans-serif; }
   .sx-plate .sx-title { font-size:0.82rem; font-weight:800; letter-spacing:4px; text-shadow:0 1px 2px #000; }
   .sx-screen { flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:7px; padding:9px 10px; background:#050505; border:6px solid #141416; border-radius:6px; box-shadow:0 0 0 1px #b9975b, inset 0 0 26px rgba(0,255,65,0.09), 0 3px 8px rgba(0,0,0,0.7); }
+  .sx-screen[hidden], .lab-box [hidden] { display:none; }
+  .song-panel select, .song-panel input { font:700 0.64rem 'Consolas',monospace; background:#050505; color:#00ff41; border:1px solid #0b5d22; padding:2px 4px; }
+  .song-panel input { width:64px; }
+  .lab-box { position:relative; flex:1 1 auto; min-height:240px; border:1px solid #0f8a32; }
+  .lab-box canvas { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:0; background:transparent; }
+  .lab-box #labOver { cursor:crosshair; touch-action:none; }
+  #labTip { position:absolute; left:6px; top:6px; z-index:3; white-space:pre; pointer-events:none; font-size:0.66rem; line-height:1.45; padding:5px 8px; background:rgba(5,12,6,0.9); border:1px solid #00ff41; color:#d8ffe0; }
+  .lab-help { font-size:0.56rem; color:#0f8a32; }
   .sx-tab { position:fixed; top:38vh; left:0; z-index:61; width:28px; height:150px; padding:0; cursor:pointer; writing-mode:vertical-rl; transform:rotate(180deg); font:800 0.66rem 'Helvetica Neue',Arial,sans-serif; letter-spacing:3px; color:#f3e6c8; border:1px solid #2a150a; border-radius:0 9px 9px 0; background:repeating-linear-gradient(92deg, rgba(0,0,0,0.25) 0 2px, transparent 2px 6px), linear-gradient(90deg, #5c331a, #7a4824); box-shadow:0 0 0 1px #b9975b inset, 0 5px 14px rgba(0,0,0,0.75); }
   .sx-tab:hover { filter:brightness(1.25); }
   body.song-side { max-width:none; margin-left:0; margin-right:0; padding-right:0; }
@@ -185,6 +193,9 @@ if ('serviceWorker' in navigator) {
     <div class="mod-hdr">
       <span>OSCILLATOR Φ(r·e<sup>iθ</sup>, σ+iτ, a) — COMPLEX PLANE</span>
       <span>
+  <span id="oscWho" style="color:#f59e0b;margin-right:8px"></span>
+  <button id="tgt0" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(0)">KICK</button>
+  <button id="tgt5" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(5)">HATS</button>
   <button id="tgt1" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(1)">PAD Φ</button>
   <button id="tgt2" class="hw on" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(2)">ACID 303</button>
   <button id="tgt3" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(3)">POLYLOG Li</button>
@@ -502,7 +513,7 @@ function drawRiemannLab() {
   g.fillStyle = '#71717a'; g.font = '600 10px monospace';
   g.fillText('ζ(½+iτ)', 8, 13); g.fillText('(0,0)', midW*0.5+4, H*0.5-4); g.fillText('Z(t)=0', midW+8, 13);
 }
-function pushSlotToWorklet(slot, as) {
+function pushSlotToWorklet(slot, as, from) {
   const dst = as === undefined ? slot : as;
   if (!node) return;
   const pL = Module._get_slot_L_ptr(slot), pR = Module._get_slot_R_ptr(slot);
@@ -510,14 +521,13 @@ function pushSlotToWorklet(slot, as) {
   const NLV = Module._get_num_levels ? Module._get_num_levels() : 0;
   if (NLV) {
     const lv = (ptr) => new Float32Array(new Float32Array(Module.HEAPF32.buffer, ptr, NLV * N));
-    node.port.postMessage({ type: 'slotTable', slot: dst, L: new Float32Array(L), R: new Float32Array(R),
+    node.port.postMessage({ type: 'slotTable', from, slot: dst, L: new Float32Array(L), R: new Float32Array(R),
       fL: lv(Module._get_levF_L_ptr(slot)), fR: lv(Module._get_levF_R_ptr(slot)), sL: lv(Module._get_levS_L_ptr(slot)), sR: lv(Module._get_levS_R_ptr(slot)),
       eL: lv(Module._get_levE_L_ptr(slot)), eR: lv(Module._get_levE_R_ptr(slot)) });
   } else {
-    node.port.postMessage({ type: 'slotTable', slot: dst, L: new Float32Array(L), R: new Float32Array(R) });
+    node.port.postMessage({ type: 'slotTable', from, slot: dst, L: new Float32Array(L), R: new Float32Array(R) });
   }
-  if (dst === targetSlot) drawScope(L, R);
-}
+  }
 
 function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: Array.from(mxState), amount: state.mxAmt }); }
 
@@ -531,29 +541,56 @@ function sendParamsToWorklet() {
 }
 
 let targetSlot = 2;
+// targets of the oscillator: 0 kick, 1 pad, 2 acid, 3 polylog, 4 bass, 5 hats (Hurwitz zeta, z = 1). Each keeps its own [|z|, sigma, tau, Re a, Im a]:
+// choosing one only shows them, the sound changes when a knob is moved. When a clip of that instrument was the last clicked, the knobs act on the sound of that clip.
+const TKEYS = ['r', 'sr', 'si', 'ar', 'ai'], TTRACK = [0, 4, 3, 5, 2, 1], TNAME = ['KICK', 'PAD', 'ACID', 'POLY', 'BASS', 'HATS'], TDEST = [0, 1, 2, 3, 4, 61];
+const SND = [[0.35, 3.4, 0.0, 1.0, 0.0], [0.85, 2.1, 1.5, 1.7, 0.3], [0.94, 1.35, 4.5, 1.4, 0.4], [0.94, 1.6, 5.5, 1.0, 0.0], [0.94, 1.35, 4.5, 1.4, 0.4], [1.0, 0.5, 14.13, 1.0, 0.0]];
+const sameSnd = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+function editRef() {
+  const c = window.focusClip ? window.focusClip(TTRACK[targetSlot]) : null;
+  return { c, params: c && c.clip.snd ? c.clip.snd : SND[targetSlot] };
+}
+// the table of the parameters p, computed in one of the four tables of the engine (kick and hats 0, pad 1, acid and bass 2, polylog 3) and sent to the slot dst of the worklet
+function computeSnd(kind, p) {
+  const ws = [0, 1, 2, 3, 2, 0][kind];
+  Module._compute_slot(ws, kind === 3 ? 1 : 0, p[0], p[1], p[2], p[3], p[4]);
+  return ws;
+}
+function pushSound(kind, p, dst, from) {
+  if (!Module._compute_slot) return;
+  const ws = computeSnd(kind, p);
+  pushSlotToWorklet(ws, dst, from);
+  if (kind === targetSlot) showScope(ws);
+}
+window.pushClipSound = (track, p, slot) => { const kind = TTRACK.indexOf(track); if (kind >= 0) pushSound(kind, p, slot, TDEST[kind]); };
+function showScope(ws) { drawScope(new Float32Array(Module.HEAPF32.buffer, Module._get_slot_L_ptr(ws), N), new Float32Array(Module.HEAPF32.buffer, Module._get_slot_R_ptr(ws), N)); }
+function showTarget() {
+  const e = editRef();
+  TKEYS.forEach((k, i) => { state[k] = e.params[i]; if (knobEls[k]) knobEls[k].refresh(); });
+  document.getElementById('oscWho').textContent = 'editing ' + TNAME[targetSlot] + (e.c ? ' · clip ' + (e.c.s + 1) : '');
+  if (Module._compute_slot) showScope(computeSnd(targetSlot, e.params));
+}
 function setTargetSlot(s) {
   targetSlot = s;
-  [1, 2, 3, 4].forEach(id => { const b = document.getElementById('tgt' + id); if (b) b.classList.toggle('on', id === s); });
-  if (s === 1 && !padOn) { padOn = true; document.getElementById('padBtn').classList.add('on'); sendParamsToWorklet(); }
-  if (s === 3 && !polyOn) { polyOn = true; document.getElementById('polyBtn').classList.add('on'); sendParamsToWorklet(); }
-  if (s === 4 && !bassOn) { bassOn = true; document.getElementById('bassBtn').classList.add('on'); sendParamsToWorklet(); }
-  runWasmLead();
+  [0, 1, 2, 3, 4, 5].forEach(id => { const b = document.getElementById('tgt' + id); if (b) b.classList.toggle('on', id === s); });
+  showTarget();
 }
+window.refreshTarget = showTarget;
+let choirKey = '';
 function runWasmLead() {
   if (!Module._compute_slot) return;
   if (Module._compute_riemann_scan) { Module._compute_riemann_scan(state.si, state.zspan || 14.0); drawRiemannLab(); }
-  if (Module._compute_choir_ratios && Module._get_choir_ptr) {
-    Module._compute_choir_ratios(Math.round(state.choirLaw || 1), state.si);
-    if (node) {
-      const r = new Float32Array(Module.HEAPF32.buffer, Module._get_choir_ptr(), 256);
-      const cw = new Float32Array(Module.HEAPF32.buffer, Module._get_choir_w_ptr(), 256); node.port.postMessage({ type: "choirRatios", ratios: new Float32Array(r), weights: new Float32Array(cw) });
-    }
+  const law = Math.round(state.choirLaw || 1), ck = law + '|' + (targetSlot === 1 ? state.si : '');
+  if (Module._compute_choir_ratios && Module._get_choir_ptr && node && (!choirKey || targetSlot === 1 || choirKey.split('|')[0] !== String(law)) && ck !== choirKey) {
+    choirKey = ck;
+    Module._compute_choir_ratios(law, targetSlot === 1 ? state.si : SND[1][2]);
+    const r = new Float32Array(Module.HEAPF32.buffer, Module._get_choir_ptr(), 256);
+    const cw = new Float32Array(Module.HEAPF32.buffer, Module._get_choir_w_ptr(), 256); node.port.postMessage({ type: 'choirRatios', ratios: new Float32Array(r), weights: new Float32Array(cw) });
   }
-  const ws = targetSlot === 4 ? 2 : targetSlot;   // the engine has four tables: the bass is computed in the acid one and sent to the worklet as its own
-  Module._compute_slot(ws, targetSlot === 3 ? 1 : 0, state.r, state.sr, state.si, state.ar, state.ai);
-  const pL = Module._get_slot_L_ptr(ws), pR = Module._get_slot_R_ptr(ws);
-  drawScope(new Float32Array(Module.HEAPF32.buffer, pL, N), new Float32Array(Module.HEAPF32.buffer, pR, N));
-  pushSlotToWorklet(ws, targetSlot);
+  const e = editRef(), p = TKEYS.map(k => state[k]);
+  if (sameSnd(p, e.params)) { showScope(computeSnd(targetSlot, p)); return; }
+  if (e.c) { e.c.clip.snd = p; pushSound(targetSlot, p, e.c.slot, TDEST[targetSlot]); window.clipSoundChanged(e.c.t, e.c.s); }
+  else { SND[targetSlot] = p; pushSound(targetSlot, p, TDEST[targetSlot]); }
 }
 
 function scheduleWasm() {
@@ -565,10 +602,11 @@ let lastPadTone = -1;
 function updatePadWasm() {
   const t = Math.round(state.padTone);
   if (targetSlot === 1 || t === lastPadTone || !Module._compute_slot) return;
+  const first = lastPadTone < 0;
   lastPadTone = t;
-  const presets = new Array([0.85,2.1,1.5,1.7,0.3], [0.91,1.7,3.8,1.3,-0.4], [0.95,1.4,6.2,1.9,0.6], [0.76,2.5,-2.0,1.1,0.0]);
-  const p = presets[t & 3];
-  Module._compute_slot(1, 0, p[0], p[1], p[2], p[3], p[4]); pushSlotToWorklet(1);
+  if (first) return;
+  const presets = [[0.85,2.1,1.5,1.7,0.3], [0.91,1.7,3.8,1.3,-0.4], [0.95,1.4,6.2,1.9,0.6], [0.76,2.5,-2.0,1.1,0.0]];
+  SND[1] = presets[t & 3]; pushSound(1, SND[1], 1);
 }
 
 let lastMorph = 0.0;
@@ -601,10 +639,10 @@ function setArpOctBtn(o)  { state.arpOct = o;  if (knobEls.arpOct)  knobEls.arpO
 function setPolyPreset(pr, psr, psi, polyMode, polyOct, patIdx, divIdx) {
   const upd = { r: pr, sr: psr, si: psi, polyMode, polyOct };
   if (divIdx !== undefined) upd.polyDiv = divIdx;
+  setTargetSlot(3);
   Object.assign(state, upd);
   ['r','sr','si','polyMode','polyOct','polyDiv'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); });
-  setTargetSlot(3);
-  if (Module._compute_slot) { Module._compute_slot(3, 1, pr, psr, psi, 1.0, 0.0); pushSlotToWorklet(3); }
+  runWasmLead();
   syncRhythmButtons(); onKnobChange(false);
 }
 function setLoopPat(p, divIdx, octIdx) {
@@ -676,9 +714,7 @@ document.getElementById('startBtn').onclick = async () => {
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
-    Module._compute_slot(0, 0, 0.35, 3.4, 0.0, 1.0, 0.0); pushSlotToWorklet(0);
-    Module._compute_slot(1, 0, 0.85, 2.1, 1.5, 1.7, 0.3); pushSlotToWorklet(1);
-    Module._compute_slot(3, 1, 0.94, 1.6, 5.5, 1.0, 0.0); pushSlotToWorklet(3);
+    for (let k = 0; k < 6; k++) pushSound(k, SND[k], TDEST[k]);
     runWasmLead(); sendParamsToWorklet(); sendMatrix();
   }
   await ctx.resume();
@@ -748,7 +784,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 
 </script>
 <aside id="songPanel" class="song-panel" aria-hidden="true">
-  <div class="sx-plate"><span class="sx-title">LICH · SESSION PAD</span><span>
+  <div class="sx-plate"><span class="sx-title">LICH</span><span><button id="modeSong" class="on">SONG</button> <button id="modeLab">ZETA 3D LAB</button></span><span>
     <button id="sxCompact">COMPACT</button> <button id="sxHalf">50%</button> <button id="sxFull">FULL SCREEN</button> <button id="spClose">✕</button></span></div>
   <div class="sx-screen">
   <div class="sx-bar">
@@ -775,19 +811,22 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   const post = m => { if (typeof node !== 'undefined' && node) node.port.postMessage(m); };
   let clips = TR.map(() => new Array(NS).fill(null));
   { const s = load('lich_clips'); if (s && s.length === TR.length) clips = s; }
-  let play = new Array(7).fill(-1), queued = new Array(7).fill(null), pos = new Array(7).fill(0);
+  let onC = new Array(56).fill(0), queued = new Array(56).fill(-1), pos = new Array(56).fill(0), last = new Array(7).fill(-1);
+  const P = (t, s) => !!onC[t * 8 + s], Q = (t, s) => queued[t * 8 + s];
+  // launched or about to be
+  const want = (t, s) => Q(t, s) >= 0 ? Q(t, s) === 1 : P(t, s);
   let sel = { t: 2, s: 0 }, arm = null, len = 1, vel = 100, posAt = 0, base = null, gesture = null;
   // default lowest pitch of the piano roll of every track
   const BASE = [48, 60, 36, 36, 48, 60, 48], ROWS = 24, GUT = 34;
   const cells = TR.map(() => []);
 
   function paint(t, s) {
-    const c = cells[t][s], k = clips[t][s], isPlay = play[t] === s, isArm = !!arm && arm.t === t && arm.s === s;
+    const c = cells[t][s], k = clips[t][s], isPlay = P(t, s), isArm = !!arm && arm.t === t && arm.s === s;
     c.classList.toggle('has', !!k); c.classList.toggle('play', isPlay); c.classList.toggle('armed', isArm);
     c.classList.toggle('sel', sel.t === t && sel.s === s);
-    c.classList.toggle('queued', queued[t] === s || (queued[t] === -1 && isPlay));
-    const go = c.querySelector('.go'); go.style.display = k ? '' : 'none'; go.textContent = isPlay || queued[t] === s ? '■' : '▶';
-    c.querySelector('.inf').textContent = isArm ? 'REC' : (k ? k.bars + 'B' + (k.notes.length ? ' · ' + k.notes.length : '') : '');
+    c.classList.toggle('queued', Q(t, s) >= 0);
+    const go = c.querySelector('.go'); go.style.display = k ? '' : 'none'; go.textContent = want(t, s) ? '■' : '▶';
+    c.querySelector('.inf').textContent = isArm ? 'REC' : (k ? k.bars + 'B' + (k.notes.length ? ' · ' + k.notes.length : '') + (k.snd ? ' ~' : '') : '');
     drawCell(t, s);
   }
   function fit(cv) {
@@ -796,7 +835,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
     const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return { g, w, h };
   }
   // the step under the playhead of a track, moved between two messages of the worklet by the tempo
-  const head = t => pos[t] + Math.min(1, (performance.now() - posAt) / 1000 * state.bpm * 4 / 60);
+  const head = (t, s) => pos[t * 8 + s] + Math.min(1, (performance.now() - posAt) / 1000 * state.bpm * 4 / 60);
   function drawCell(t, s) {
     const k = clips[t][s], { g, w, h } = fit(cells[t][s].querySelector('canvas'));
     if (!k || !w) return;
@@ -806,7 +845,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
     g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 4;
     for (const n of k.notes) g.fillRect(n[0] / L * w, (1 - (flat ? 0.5 : (n[1] - lo) / span)) * (h - 4), Math.max(2, Math.min(n[2], L - n[0]) / L * w - 1), 3);
     g.shadowBlur = 0;
-    if (play[t] === s) { g.fillStyle = '#d8ffe0'; g.fillRect((head(t) % L) / L * w, 0, 1, h); }
+    if (P(t, s)) { g.fillStyle = '#d8ffe0'; g.fillRect((head(t, s) % L) / L * w, 0, 1, h); }
   }
   // the piano roll of the selected clip: 24 semitones, one column per sixteenth
   function lowest() {
@@ -832,7 +871,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
       g.fillRect(GUT + n[0] * cw + 1, h - (i + 1) * rh + 1, Math.max(2, Math.min(n[2], L - n[0]) * cw - 2), rh - 2);
     }
     g.globalAlpha = 1; g.shadowBlur = 0;
-    if (play[sel.t] === sel.s) { g.fillStyle = '#ffb000'; g.fillRect(GUT + (head(sel.t) % L) * cw, 0, 2, h); }
+    if (P(sel.t, sel.s)) { g.fillStyle = '#ffb000'; g.fillRect(GUT + (head(sel.t, sel.s) % L) * cw, 0, 2, h); }
   }
   // click: draw a note (drag to the right to lengthen it); click on a note: erase it
   function editAt(e) {
@@ -853,7 +892,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   $('sxUp').onclick = () => { base = Math.min(127 - ROWS, lowest() + 12); drawEdit(); };
   $('sxDown').onclick = () => { base = Math.max(0, lowest() - 12); drawEdit(); };
   (function tick() {
-    if (panel.classList.contains('open') && playing) { for (let t = 0; t < 7; t++) if (play[t] >= 0) drawCell(t, play[t]); if (play[sel.t] === sel.s) drawEdit(); }
+    if (panel.classList.contains('open') && playing) { for (let t = 0; t < 7; t++) for (let s = 0; s < NS; s++) if (P(t, s)) drawCell(t, s); if (P(sel.t, sel.s)) drawEdit(); }
     requestAnimationFrame(tick);
   })();
   function paintAll() {
@@ -863,11 +902,17 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
     $('sxRec').classList.toggle('on', !!arm);
     $('sxAuto').classList.toggle('on', !!(k && k.auto)); $('sxAuto').disabled = sel.t === 6;
     [1, 2, 4, 8].forEach(n => $('sxLen' + n).classList.toggle('on', (k ? k.bars : len) === n));
-    $('sxStatus').textContent = arm ? '> REC ' + TR[arm.t] + ' / scene ' + (arm.s + 1) + (play[arm.t] === arm.s ? ': play the keys (A..K, on screen or MIDI)' : ': waiting for the next bar')
+    $('sxStatus').textContent = arm ? '> REC ' + TR[arm.t] + ' / scene ' + (arm.s + 1) + (P(arm.t, arm.s) ? ': play the keys (A..K, on screen or MIDI)' : ': waiting for the next bar')
       : '> selected ' + TR[sel.t] + ' / scene ' + (sel.s + 1) + '. REC records the keys into it, AUTO PATTERN gives it the built-in loop.';
   }
   const save = () => store('lich_clips', clips);
-  function sendClip(t, s) { post({ type: 'clip', t, s, clip: clips[t][s] }); }
+  const slotOf = (t, s) => 5 + t * 8 + s;
+  function sendClip(t, s) { const k = clips[t][s]; post({ type: 'clip', t, s, clip: k && Object.assign({}, k, { slot: k.snd ? slotOf(t, s) : -1 }) }); sendFocus(); }
+  // the last clicked clip of every track: its sound is the one played on the keys and edited by the oscillator
+  function sendFocus() { post({ type: 'focus', f: last.map((s, t) => s >= 0 && clips[t][s] && clips[t][s].snd ? slotOf(t, s) : -1) }); }
+  window.focusClip = t => { const s = last[t]; return s >= 0 && clips[t][s] ? { t, s, clip: clips[t][s], slot: slotOf(t, s) } : null; };
+  window.clipSoundChanged = (t, s) => { save(); sendClip(t, s); paint(t, s); };
+  function select(t, s) { sel = { t, s }; last[t] = s; base = null; sendFocus(); window.refreshTarget(); }
   function ensureClip(t, s) { if (!clips[t][s]) { clips[t][s] = { bars: len, auto: false, notes: [] }; save(); sendClip(t, s); } return clips[t][s]; }
   // power on and transport running, so that a launch is heard
   async function ready() {
@@ -877,12 +922,12 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   async function launch(list) {
     await ready();
     post({ type: 'launch', list });
-    list.forEach(([t, s]) => { queued[t] = s; }); paintAll();
+    list.forEach(([t, s, on]) => { queued[t * 8 + s] = on ? 1 : 0; }); paintAll();
   }
   async function armClip(t, s) {
-    ensureClip(t, s); arm = { t, s }; paintAll();
+    ensureClip(t, s); arm = { t, s }; last[t] = s; sendFocus(); window.refreshTarget(); paintAll();
     await ready();
-    post({ type: 'arm', t, s }); if (play[t] !== s) queued[t] = s; paintAll();
+    post({ type: 'arm', t, s }); if (!P(t, s)) queued[t * 8 + s] = 1; paintAll();
   }
   function disarm() { arm = null; post({ type: 'arm', t: -1, s: -1 }); paintAll(); }
 
@@ -894,19 +939,20 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
       for (let t = 0; t < 7; t++) {
         const c = document.createElement('div'); c.className = 'sx-cell'; c.id = 'clip' + t + '_' + s;
         c.innerHTML = '<button class="go">▶</button><span class="inf"></span><canvas></canvas>';
-        c.querySelector('.go').onclick = e => { e.stopPropagation(); e.target.blur(); launch([[t, play[t] === s || queued[t] === s ? -1 : s]]); };
-        c.onclick = () => { sel = { t, s }; base = null; if (arm) armClip(t, s); else paintAll(); };
+        c.querySelector('.go').onclick = e => { e.stopPropagation(); e.target.blur(); launch([[t, s, !want(t, s)]]); };
+        c.onclick = () => { select(t, s); if (arm) armClip(t, s); else paintAll(); };
         grid.appendChild(c); cells[t][s] = c;
       }
       const sc = document.createElement('div'); sc.className = 'sx-scene';
       sc.innerHTML = '<button id="scene' + s + '">▶ ' + (s + 1) + '</button><button id="sceneStop' + s + '">■</button>';
       grid.appendChild(sc);
-      sc.firstChild.onclick = e => { e.target.blur(); launch(TR.map((_, t) => [t, clips[t][s] ? s : -1])); };
-      sc.lastChild.onclick = e => { e.target.blur(); const l = TR.map((_, t) => [t, -1]).filter(([t]) => play[t] === s || queued[t] === s); if (l.length) launch(l); };
+      // the scene button switches to the row: its clips start, the others stop
+      sc.firstChild.onclick = e => { e.target.blur(); const l = []; for (let t = 0; t < 7; t++) for (let q = 0; q < NS; q++) { if (q === s && clips[t][q]) l.push([t, q, true]); else if (want(t, q)) l.push([t, q, false]); } if (l.length) launch(l); };
+      sc.lastChild.onclick = e => { e.target.blur(); const l = TR.map((_, t) => [t, s, false]).filter(([t]) => want(t, s)); if (l.length) launch(l); };
     }
   }
   $('sxRec').onclick = () => { $('sxRec').blur(); if (arm) disarm(); else armClip(sel.t, sel.s); };
-  $('sxStopAll').onclick = () => { $('sxStopAll').blur(); if (arm) disarm(); launch(TR.map((_, t) => [t, -1])); };
+  $('sxStopAll').onclick = () => { $('sxStopAll').blur(); if (arm) disarm(); const l = []; for (let t = 0; t < 7; t++) for (let s = 0; s < NS; s++) if (want(t, s)) l.push([t, s, false]); if (l.length) launch(l); };
   [1, 2, 4, 8].forEach(n => { $('sxLen' + n).onclick = () => {
     len = n; const k = clips[sel.t][sel.s];
     if (k) { k.bars = n; k.notes = k.notes.filter(x => x[0] < n * 16); save(); sendClip(sel.t, sel.s); }
@@ -954,15 +1000,15 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   $('spScale').onclick = () => { scaleMode = (scaleMode + 1) % 3; $('spScale').textContent = SCN[scaleMode]; store('lich_scale', scaleMode); sendScale(); };
 
   // called once by the page when the worklet exists
-  window.songSend = () => { for (let t = 0; t < 7; t++) for (let s = 0; s < NS; s++) if (clips[t][s]) sendClip(t, s); };
+  window.songSend = () => { for (let t = 0; t < 7; t++) for (let s = 0; s < NS; s++) { const k = clips[t][s]; if (!k) continue; if (k.snd) window.pushClipSound(t, k.snd, slotOf(t, s)); sendClip(t, s); } };
   window.songMixSend = () => { sendMix(); sendScale(); };
 
   // a launched clip with AUTO PATTERN switches the layer of the page on, one without it (or a stop) switches it off
   const LAYER = [[v => kickOn = v, 'kickBtn'], [v => hatsOn = v, 'hatsBtn'], [v => bassOn = v, 'bassBtn'], [v => loopOn = v, 'loopBtn'], [v => padOn = v, 'padBtn'], [v => polyOn = v, 'polyBtn']];
   window.songMsg = d => {
     if (d.type === 'clipPos') {
-      const changed = d.play.some((v, t) => v !== play[t]) || d.queued.some((v, t) => v !== queued[t]);
-      play = d.play; queued = d.queued; pos = d.pos; posAt = performance.now();
+      const changed = d.on.some((v, i) => v !== onC[i]) || d.queued.some((v, i) => v !== queued[i]);
+      onC = d.on; queued = d.queued; pos = d.pos; posAt = performance.now();
       if (changed) paintAll();
     } else if (d.type === 'clipNotes') {
       if (clips[d.t][d.s]) { clips[d.t][d.s].notes = d.notes; save(); paint(d.t, d.s); if (d.t === sel.t && d.s === sel.s) drawEdit(); }
@@ -1012,9 +1058,10 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 
   // notes saved by an earlier version have no velocity
   for (const tr of clips) for (const k of tr) if (k) for (const n of k.notes) if (n.length < 5) { n[4] = n[3] || 0; n[3] = 100; }
-  build(); paintAll(); layout();
-  window.songApi = { clips: () => clips, state: () => ({ play, queued, pos, arm, sel }) };
+  build(); paintAll(); layout(); window.refreshTarget();
+  window.songApi = { clips: () => clips, state: () => ({ on: onC.map((v, i) => v ? i : -1).filter(i => i >= 0), queued, arm, sel }) };
 })();
 </script>
+<script src="zeta_lab_ui.js?v=1"></script>
 </body>
 </html>
