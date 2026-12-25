@@ -1,25 +1,27 @@
-// The 1F2 effect of the oscillator and the MUSIC 3D panel of the lab.
+// The hypergeometric effects of the oscillator (1F2 and 2F1) and the MUSIC 3D panel of the lab.
 //
-// Effect: harmonic k of the table of an instrument is multiplied by w_k = 1F2(alpha; beta1, beta2; -x_k^2 / 4), x_k = X k / (k + K),
+// Effect: harmonic k of the table of an instrument is multiplied by w_k = 1F2(alpha; beta1, beta2; -x_k^2 / 4), x_k = X min(1, k / K),
 // computed by boost::math::hypergeometric_pFq (zeta_lab.wasm). X = 0 is off. x_k stays below X <= 10, where the series is accurate in double.
+// The second effect is w_k = 2F1(a, b; c; -x_k), x_k below 1.1, by hyp2f1_ariadne (Discovery), divided by the largest weight.
 // Panel: one point per instrument at (sigma, tau, note), its size the level at that instant, with a trail; and the surface w(k, X).
 (function () {
   const $ = id => document.getElementById(id), NK = 512, TAU = 2 * Math.PI;
-  const KEYS = ['fxX', 'fxA', 'fxB1', 'fxB2', 'fxK'], HOME = [0, 1, 1.5, 2, 8];
+  const KEYS = ['fxX', 'fxA', 'fxB1', 'fxB2', 'fxK', 'fxGa', 'fxGb', 'fxGc'], HOME = [0, 1, 1.5, 2, 4, 6, 1, 1];
+  const TYPE = [0, 0, 0, 0, 0, 0]; // 0: 1F2, 1: 2F1
   const FX = Array.from({ length: 6 }, () => HOME.slice());
   let lab = null, loading = null, timer = 0;
 
   function load() {
     if (loading) return loading;
     loading = new Promise((ok, no) => {
-      const s = document.createElement('script'); s.src = 'zeta_lab.js?v=2';
+      const s = document.createElement('script'); s.src = 'zeta_lab.js?v=4';
       s.onload = () => ZetaLab().then(m => { lab = m; ok(); }, no); s.onerror = () => no(new Error('zeta_lab.js not found'));
       document.head.appendChild(s);
     });
     return loading;
   }
-  function weights(p) {
-    const ptr = lab._fx_weights(p[1], p[2], p[3], p[0], p[4]);
+  function weights(p, type) {
+    const ptr = type ? lab._fx2_weights(p[5], p[6], p[7], p[0], p[4]) : lab._fx_weights(p[1], p[2], p[3], p[0], p[4]);
     return new Float32Array(lab.HEAPF32.buffer, ptr, NK + 1);
   }
   // called by computeSnd before the table of the instrument `kind` is computed
@@ -27,27 +29,44 @@
     if (!Module._set_fx) return;
     const p = FX[kind];
     if (!(p[0] > 0) || !lab) { Module._set_fx(0); return; }
-    new Float32Array(Module.HEAPF32.buffer, Module._get_fx_ptr(), NK + 1).set(weights(p));
+    new Float32Array(Module.HEAPF32.buffer, Module._get_fx_ptr(), NK + 1).set(weights(p, TYPE[kind]));
     Module._set_fx(1);
   };
   // the knobs show the effect of the instrument chosen in the oscillator
   window.fxShow = () => {
     KEYS.forEach((k, i) => { state[k] = FX[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
-    status(); surface = null;
+    types(); status(); surface = null;
   };
+  function send(slot) {
+    const e = editRef();
+    pushSound(slot, e.params, TDEST[slot]);
+    if (e.c) pushSound(slot, e.params, e.c.slot, TDEST[slot]);
+  }
   // a knob has moved
   window.fxKnobs = () => {
     const p = KEYS.map(k => state[k]), slot = targetSlot;
     if (p.every((v, i) => v === FX[slot][i])) return;
     FX[slot] = p; surface = null;
     clearTimeout(timer);
-    timer = setTimeout(() => load().then(() => { pushSound(slot, editRef().params, TDEST[slot]); status(); }).catch(e => { $('fxInfo').textContent = e.message; }), 35);
+    timer = setTimeout(() => load().then(() => { send(slot); status(); }).catch(e => { $('fxInfo').textContent = e.message; }), 35);
+  };
+  // only the knobs of the chosen function are shown
+  function types() {
+    const t = TYPE[targetSlot];
+    for (const [ids, on] of [[['fxA', 'fxB1', 'fxB2'], t === 0], [['fxGa', 'fxGb', 'fxGc'], t === 1]])
+      for (const id of ids) if (knobEls[id]) knobEls[id].dial.parentNode.style.display = on ? '' : 'none';
+    for (const b of document.querySelectorAll('[data-fx]')) b.classList.toggle('on', +b.dataset.fx === t);
+  }
+  window.fxType = t => {
+    const slot = targetSlot;
+    TYPE[slot] = t; surface = null; types();
+    load().then(() => { send(slot); status(); }).catch(e => { $('fxInfo').textContent = e.message; });
   };
   function status() {
     const el = $('fxInfo'); if (!el) return;
-    if (!(FX[targetSlot][0] > 0)) { el.textContent = '1F2 off (depth 0)'; return; }
+    if (!(FX[targetSlot][0] > 0)) { el.textContent = 'off (depth 0)'; return; }
     const refused = lab ? lab._fx_refused() : 0;
-    el.textContent = 'w_k = 1F2(α; β1, β2; −x²/4), x = X·k/(k+K)' + (refused ? ' · ' + refused + ' harmonics refused by Boost, left unchanged' : '');
+    el.textContent = (TYPE[targetSlot] ? 'w_k = 2F1(a, b; c; −0.109 X·min(1, k/K))' : 'w_k = 1F2(α; β1, β2; −x²/4), x = X·min(1, k/K)') + (refused ? ' · ' + refused + ' harmonics refused, left unchanged' : '');
   }
 
   // ---- MUSIC 3D
@@ -110,8 +129,8 @@
   // w(k, X) for the alpha, beta1, beta2, K of the instrument chosen: k = 1..64 across, depth X = 0..10 away
   function buildSurface() {
     const p = FX[targetSlot], rows = [];
-    for (let j = 0; j <= 30; j++) rows.push(Array.from(weights([10 * j / 30, p[1], p[2], p[3], p[4]]).subarray(1, 65)));
-    surface = { rows, now: Array.from(weights(p).subarray(1, 65)) };
+    for (let j = 0; j <= 30; j++) rows.push(Array.from(weights([10 * j / 30].concat(p.slice(1)), TYPE[targetSlot]).subarray(1, 65)));
+    surface = { rows, now: Array.from(weights(p, TYPE[targetSlot]).subarray(1, 65)) };
   }
   function drawSurface(g, w, h) {
     if (!lab) { load().catch(() => {}); g.fillStyle = '#0f8a32'; g.fillText('loading…', 20, 30); return; }
@@ -150,7 +169,7 @@
     style.textContent = '#m3View{display:flex;flex-direction:column}#m3View[hidden]{display:none}#m3View canvas{flex:1 1 auto;min-height:300px;width:100%;border:1px solid #0f8a32;background:#000;cursor:grab;touch-action:none}';
     document.head.appendChild(style);
     const view = document.createElement('div'); view.id = 'm3View'; view.className = 'sx-screen'; view.hidden = true;
-    view.innerHTML = '<div class="sx-bar"><button id="m3Music" class="on">MUSIC: σ · τ · NOTE</button><button id="m3F">1F2 SURFACE</button></div><canvas id="m3Canvas"></canvas>' +
+    view.innerHTML = '<div class="sx-bar"><button id="m3Music" class="on">MUSIC: σ · τ · NOTE</button><button id="m3F">WEIGHT SURFACE</button></div><canvas id="m3Canvas"></canvas>' +
       '<div class="lab-help">drag to rotate · each instrument is a point, its size is its level, the line under it falls on the (σ, τ) floor</div>';
     $('songPanel').insertBefore(view, $('sxGrip'));
     const btn = document.createElement('button'); btn.id = 'modeMusic'; btn.textContent = 'MUSIC 3D';
@@ -174,4 +193,5 @@
     window.music3d = { state: () => ({ on, mode, hz, level, fx: FX.map(a => a.slice()), refused: lab ? lab._fx_refused() : null }), show };
   }
   build();
+  types();
 })();
