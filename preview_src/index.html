@@ -293,7 +293,7 @@ if ('serviceWorker' in navigator) {
   <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
   <div class="kbmap" id="kbMap"></div>
 </div>
-<script src="lich_engine.js?v=281"></script>
+<script src="lich_engine.js?v=300"></script>
 <script>
 let ctx, node, N = 1024;
 let bassOn = false;
@@ -714,7 +714,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=281');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=300');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
