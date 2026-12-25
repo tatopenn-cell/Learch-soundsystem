@@ -9,6 +9,9 @@
 #include <vector>
 #include <boost/math/interpolators/padua.hpp>
 #include <boost/math/special_functions/hypergeometric_pFq.hpp>
+extern "C" {
+#include "hyp2f1_ariadne.h"
+}
 #include "lerch_phi_native.hpp"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -71,7 +74,7 @@ cd shown(cd v, double sigma, double t)
 
 extern "C" {
 
-// The weights of the 1F2 effect of the oscillator (preview_src/fx3d.js): w_k = 1F2(alpha; beta1, beta2; -x_k^2 / 4), x_k = depth k / (k + half),
+// The weights of the 1F2 effect of the oscillator (preview_src/fx3d.js): w_k = 1F2(alpha; beta1, beta2; -x_k^2 / 4), x_k = depth min(1, k / half),
 // k = 0..512. A harmonic that boost::math::hypergeometric_pFq refuses (too much cancellation) keeps the weight 1 and is counted.
 static float g_fx_w[513];
 static int g_fx_refused = 0;
@@ -84,12 +87,33 @@ EMSCRIPTEN_KEEPALIVE float* fx_weights(double alpha, double beta1, double beta2,
    g_fx_w[0] = 1.0f;
    for (int k = 1; k <= 512; ++k)
    {
-      const double x = depth * k / (k + half);
+      const double x = depth * std::min(1.0, k / half);
       double w = 1.0;
       try { w = boost::math::hypergeometric_pFq({alpha}, {beta1, beta2}, -x * x / 4.0); }
       catch (const std::exception&) { ++g_fx_refused; }
       g_fx_w[k] = std::isfinite(w) ? static_cast<float>(w) : 1.0f;
    }
+   return g_fx_w;
+}
+
+// The second effect: w_k = 2F1(a, b; c; -x_k), x_k = 0.109 depth min(1, k / half) (below 1.1, the region of hyp2f1_ariadne), divided by the
+// largest |w_k|. Large negative a and b make the weights oscillate along the harmonics.
+EMSCRIPTEN_KEEPALIVE float* fx2_weights(double a, double b, double c, double depth, double half)
+{
+   static double w[513];
+   depth = std::min(10.0, std::max(0.0, depth));
+   half = std::max(0.5, half);
+   g_fx_refused = 0;
+   w[0] = 1.0;
+   double top = 1.0;
+   for (int k = 1; k <= 512; ++k)
+   {
+      const double x = 0.109 * depth * std::min(1.0, k / half);
+      w[k] = x > 0 ? hyp2f1_ariadne(a, b, c, -x, 0.0).re : 1.0;
+      if (!std::isfinite(w[k])) { w[k] = 1.0; ++g_fx_refused; }
+      top = std::max(top, std::abs(w[k]));
+   }
+   for (int k = 0; k <= 512; ++k) g_fx_w[k] = static_cast<float>(w[k] / top);
    return g_fx_w;
 }
 

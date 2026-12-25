@@ -207,7 +207,7 @@ if ('serviceWorker' in navigator) {
       </span>
     </div>
     <div class="knobs-grid" id="knobs-lerch"></div>
-    <div class="mod-hdr" style="margin-top:6px"><span>EFFETTO 1F2 (Boost) · sullo strumento scelto</span><span id="fxInfo" style="font-size:0.56rem"></span></div>
+    <div class="mod-hdr" style="margin-top:6px"><span>EFFETTO · <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="0" onclick="fxType(0)">1F2 Boost</button> <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="1" onclick="fxType(1)">2F1 Ariadne</button></span><span id="fxInfo" style="font-size:0.56rem;text-transform:none"></span></div>
     <div class="knobs-grid" id="knobs-fx"></div>
   </div>
 
@@ -357,11 +357,14 @@ const knobSpecs = [
   { id:'hcdec',  grp:'rhythm',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
   { id:'hodec',  grp:'rhythm',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
   { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false },
-  { id:'fxX',  grp:'fx', lbl:'1F2 DEPTH', sub:'0 = spento', min:0.0, max:10.0, val:0.0, dec:2, wasm:false },
+  { id:'fxX',  grp:'fx', lbl:'DEPTH', sub:'0 = spento', min:0.0, max:10.0, val:0.0, dec:2, wasm:false },
   { id:'fxA',  grp:'fx', lbl:'α', sub:'numeratore', min:0.25, max:3.0, val:1.0, dec:2, wasm:false },
   { id:'fxB1', grp:'fx', lbl:'β1', sub:'α = β1: Bessel', min:0.6, max:4.0, val:1.5, dec:2, wasm:false },
   { id:'fxB2', grp:'fx', lbl:'β2', sub:'ordine', min:0.6, max:4.0, val:2.0, dec:2, wasm:false },
-  { id:'fxK',  grp:'fx', lbl:'K', sub:'armonica a metà effetto', min:1.0, max:64.0, val:8.0, dec:1, wasm:false }
+  { id:'fxK',  grp:'fx', lbl:'K', sub:'armonica a piena profondità', min:1.0, max:64.0, val:4.0, dec:1, wasm:false },
+  { id:'fxGa', grp:'fx', lbl:'a', sub:'negativo: oscilla', min:-30.0, max:30.0, val:6.0, dec:1, wasm:false },
+  { id:'fxGb', grp:'fx', lbl:'b', sub:'negativo: oscilla', min:-30.0, max:30.0, val:1.0, dec:1, wasm:false },
+  { id:'fxGc', grp:'fx', lbl:'c', sub:'ordine', min:0.5, max:30.0, val:1.0, dec:1, wasm:false }
 ];
 
 const state = {}, knobEls = {};
@@ -1139,6 +1142,6 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 </script>
 <script src="zeta_lab_ui.js?v=2"></script>
 <script src="sound_lab.js?v=1"></script>
-<script src="fx3d.js?v=1"></script>
+<script src="fx3d.js?v=3"></script>
 </body>
 </html>
