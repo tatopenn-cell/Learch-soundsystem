@@ -76,12 +76,55 @@ if ('serviceWorker' in navigator) {
   .mx-cell.neg { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; box-shadow:0 0 8px rgba(239,68,68,0.45); }
   .kbbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0; }
   .kblbl { font-size:0.66rem; color:#a1a1aa; font-weight:700; }
-  .keys { display:flex; gap:3px; height:68px; touch-action:none; }
-  .key { flex:1; background:#e4e4e7; color:#18181b; border-radius:0 0 3px 3px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; font-weight:700; font-size:0.68rem; cursor:pointer; }
-  .key.black { background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; height:42px; margin:0 -9px; z-index:2; flex:0.65; }
+  .kbwin { overflow:hidden; height:100px; border-radius:3px; position:relative; touch-action:none; background:#0e0e10; }
+  .ktrack { position:relative; height:100%; display:flex; width:calc(100% * 52 / 14); will-change:transform; transition:transform .16s ease; }
+  .key { flex:1 1 0; position:relative; background:#e4e4e7; color:#18181b; border-right:1px solid #a1a1aa; border-radius:0 0 3px 3px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:3px; font-weight:700; font-size:0.62rem; cursor:pointer; user-select:none; }
+  .key.black { position:absolute; top:0; flex:none; height:62%; background:#18181b; color:#a1a1aa; border:1px solid #3f3f46; z-index:2; }
   .key.active { background:#f59e0b !important; color:#09090b !important; }
+  .key .kl { font-size:0.52rem; color:#b45309; min-height:0.62rem; }
+  .key.black .kl { color:#fbbf24; }
+  .kbmap { position:relative; height:22px; margin-top:4px; background:#141416; border:1px solid #27272a; border-radius:3px; cursor:pointer; touch-action:none; }
+  .kbmap .oc { position:absolute; top:3px; font-size:0.5rem; color:#71717a; border-left:1px solid #2f2f33; padding-left:2px; height:14px; pointer-events:none; }
+  .kbmap .win { position:absolute; top:0; bottom:0; border:1px solid #f59e0b; background:rgba(245,158,11,0.18); border-radius:2px; pointer-events:none; }
   .module.rhythm { border-color:#b4690e; box-shadow: inset 4px 0 0 #f59e0b; }
   .module.rhythm .mod-hdr { color:#fbbf24; }
+  /* song panel: arrangement matrix and mixer, opened from the SONG button */
+  .song-panel { position:fixed; top:0; right:0; height:100vh; width:min(860px,96vw); background:#121214; border-left:14px solid #4a2c18; box-shadow:-20px 0 50px rgba(0,0,0,0.85); transform:translateX(106%); transition:transform .25s ease; z-index:60; display:flex; flex-direction:column; padding:10px 12px; gap:8px; overflow:hidden; }
+  .song-panel.open { transform:none; }
+  .sp-hdr { display:flex; justify-content:space-between; align-items:center; font-size:0.66rem; font-weight:800; letter-spacing:2px; color:#a1a1aa; text-transform:uppercase; border-bottom:1px solid #222225; padding-bottom:6px; }
+  .sp-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:0.62rem; letter-spacing:1px; color:#a1a1aa; }
+  .sp-tools button.hw, .sp-hdr button.hw, .sp-mix-bar button.hw { padding:2px 7px; font-size:0.62rem; }
+  .sp-num { min-width:34px; text-align:center; color:#fbbf24; font-weight:800; }
+  .sp-scroll { overflow:auto; flex:1 1 auto; min-height:120px; border:1px solid #27272a; border-radius:3px; background:#0e0e10; padding:4px 0; }
+  .sp-row { display:flex; align-items:stretch; height:24px; margin-bottom:3px; width:max-content; }
+  .sp-lab { position:sticky; left:0; z-index:2; width:58px; flex:0 0 58px; background:#141416; color:#a1a1aa; font-size:0.58rem; font-weight:800; letter-spacing:1.5px; display:flex; align-items:center; padding-left:6px; border-right:1px solid #27272a; }
+  .sp-c { width:22px; flex:0 0 22px; margin-left:2px; background:#1a1a1d; border-radius:2px; position:relative; cursor:pointer; touch-action:none; }
+  .sp-c.q { margin-left:7px; }
+  .sp-c.on { background:#f59e0b; box-shadow:inset 0 0 0 1px #fbbf24; }
+  .sp-c.ph { outline:1px solid #fef3c7; }
+  .sp-c.off { opacity:0.28; pointer-events:none; }
+  .sp-c .fl { position:absolute; left:3px; right:3px; bottom:2px; background:#f59e0b; border-radius:1px; }
+  .sp-c .kd { position:absolute; inset:7px; border-radius:50%; background:#0e0e10; }
+  .sp-ruler .sp-c { background:transparent; cursor:default; color:#71717a; font-size:0.54rem; text-align:left; line-height:24px; }
+  .sp-ruler .sp-c.ph { color:#fef3c7; outline:none; }
+  .sp-mix { display:flex; flex-direction:column; gap:6px; border-top:1px solid #222225; padding-top:6px; }
+  .sp-mix-bar { display:flex; gap:6px; align-items:center; font-size:0.62rem; letter-spacing:1px; color:#a1a1aa; flex-wrap:wrap; }
+  .sp-strips { display:flex; gap:6px; justify-content:space-between; }
+  .sp-strip { flex:1 1 0; background:#16161a; border:1px solid #27272a; border-radius:3px; padding:5px 3px; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; }
+  .sp-strip.master { background:#1d1710; border-color:#4a2c18; }
+  .sp-strip .nm { font-size:0.56rem; font-weight:800; letter-spacing:1.2px; color:#a1a1aa; }
+  .sp-strip .fd { display:flex; gap:4px; align-items:flex-end; height:112px; }
+  .sp-strip input[type=range] { writing-mode:vertical-lr; direction:rtl; width:20px; height:108px; accent-color:#f59e0b; margin:0; }
+  .sp-strip .mt { width:6px; height:108px; background:#0e0e10; border-radius:2px; position:relative; overflow:hidden; }
+  .sp-strip .mt i { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(0deg,#16a34a,#f59e0b 70%,#ef4444); }
+  .sp-strip .vv { font-size:0.56rem; color:#fbbf24; }
+  .sp-strip .ms { display:flex; gap:3px; }
+  .sp-strip .ms button { width:20px; height:18px; font-size:0.56rem; font-weight:800; border:1px solid #3f3f46; background:#1c1c1f; color:#a1a1aa; border-radius:2px; cursor:pointer; padding:0; }
+  .sp-strip .ms button.mu.on { background:#7f1d1d; border-color:#ef4444; color:#fef2f2; }
+  .sp-strip .ms button.so.on { background:#78350f; border-color:#f59e0b; color:#fef3c7; }
+  .sp-foot { font-size:0.56rem; color:#71717a; letter-spacing:0.5px; }
+  .sp-c.tx { font-size:0.54rem; font-weight:800; color:#a1a1aa; text-align:center; line-height:24px; }
+  .sp-c.tx.on { color:#0e0e10; }
 </style>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -102,6 +145,7 @@ if ('serviceWorker' in navigator) {
       <button id="arpBtn" class="hw">ARP</button>
       <button id="holdBtn" class="hw">HOLD</button>
       <button id="loopBtn" class="hw">ACID SEQ</button>
+      <button id="songBtn" class="hw">SONG</button>
       <button id="installBtn" class="hw" style="display:none;border-color:#38bdf8;color:#38bdf8">INSTALL APP</button>
     </div>
   </div>
@@ -215,10 +259,11 @@ if ('serviceWorker' in navigator) {
     <button id="kbT2" class="hw" onclick="toggleKbT(2)">PAD</button>
     <button id="kbT4" class="hw" onclick="toggleKbT(4)">POLY</button>
     <button id="kbT8" class="hw" onclick="toggleKbT(8)">CASSA</button>
-    <span class="kblbl" style="margin-left:14px">OTTAVA</span>
-    <button class="hw" onclick="setKbOct(-1)">−</button><span id="kbOctV" class="kblbl" style="min-width:22px;text-align:center">0</span><button class="hw" onclick="setKbOct(1)">+</button>
+    <span class="kblbl" style="margin-left:14px">88 TASTI · VISTA</span>
+    <button class="hw" onclick="setKbOct(-1)">−</button><span id="kbOctV" class="kblbl" style="min-width:70px;text-align:center">C3 – B4</span><button class="hw" onclick="setKbOct(1)">+</button>
   </div>
-  <div class="keys" id="keyboard"></div>
+  <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
+  <div class="kbmap" id="kbMap"></div>
 </div>
 <script src="lich_engine.js?v=281"></script>
 <script>
@@ -460,6 +505,7 @@ function sendMatrix() { if (node) node.port.postMessage({ type: 'matrix', grid: 
 
 function sendParamsToWorklet() {
   if (!node) return;
+  if (window.songSend && !window.songSent) { window.songSent = true; songSend(); if (window.songMixSend) songMixSend(); }
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
   node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
@@ -609,7 +655,7 @@ document.getElementById('startBtn').onclick = async () => {
     await ctx.audioWorklet.addModule('lich_worklet.js?v=281');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
-    node.port.onmessage = e => { if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
+    node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
     Module._compute_slot(0, 0, 0.35, 3.4, 0.0, 1.0, 0.0); pushSlotToWorklet(0);
     Module._compute_slot(1, 0, 0.85, 2.1, 1.5, 1.7, 0.3); pushSlotToWorklet(1);
     Module._compute_slot(3, 1, 0.94, 1.6, 5.5, 1.0, 0.0); pushSlotToWorklet(3);
@@ -619,24 +665,46 @@ document.getElementById('startBtn').onclick = async () => {
   document.getElementById('startBtn').textContent = 'ONLINE · 48kHz';
 };
 
-const notes = new Array([60,'C4','A',0],[61,'C#','W',1],[62,'D4','S',0],[63,'D#','E',1],[64,'E4','D',0],[65,'F4','F',0],[66,'F#','T',1],[67,'G4','G',0],[68,'G#','Y',1],[69,'A4','H',0],[70,'A#','U',1],[71,'B4','J',0],[72,'C5','K',0]);
-const kb = document.getElementById('keyboard'), keyMap = {};
-notes.forEach(([midi, name, key, black]) => {
-  const d = document.createElement('div'); d.className = 'key' + (black ? ' black' : ''); d.id = 'k' + midi;
-  d.innerHTML = `${name}<br><small>${key}</small>`; d.onmousedown = () => noteOn(midi); d.onmouseup = () => noteOff(midi); d.onmouseleave = () => noteOff(midi);
-  d.addEventListener('touchstart', (e) => { e.preventDefault(); noteOn(midi); }, { passive: false });
-  d.addEventListener('touchend', (e) => { e.preventDefault(); noteOff(midi); }, { passive: false });
-  d.addEventListener('touchcancel', () => noteOff(midi));
-  kb.appendChild(d); keyMap[key.toLowerCase()] = midi;
-});
-let kbT = 1, kbOct = 0;
-const sent = {};
+// 88 keys of the piano, A0 (MIDI 21) to C8 (108): each key is a point of the unit circle, the pitch class (12 points, twelve equal steps) and the turn (the octave). Two octaves are in view and the window slides over the whole range.
+const KLO = 21, KHI = 108, NW = 52, VIS = 14, NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], KO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+const kb = document.getElementById('keyboard'), kbWin = document.getElementById('kbWin'), kbMap = document.getElementById('kbMap');
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12), whiteMidi = [];
+for (let m = KLO; m <= KHI; m++) if (!isBlack(m)) whiteMidi.push(m);
+const wIdx = m => { let n = 0; for (let k = KLO; k < m; k++) if (!isBlack(k)) n++; return n; };
+for (let m = KLO; m <= KHI; m++) {
+  const d = document.createElement('div'); d.id = 'k' + m;
+  if (isBlack(m)) { d.className = 'key black'; d.style.left = 'calc(' + wIdx(m) + ' * 100% / ' + NW + ' - 0.3 * 100% / ' + NW + ')'; d.style.width = 'calc(0.6 * 100% / ' + NW + ')'; } else d.className = 'key';
+  d.innerHTML = (m % 12 === 0 ? '<span>C' + (Math.floor(m / 12) - 1) + '</span>' : '') + '<small class="kl"></small>';
+  d.onmousedown = e => { e.preventDefault(); noteOn(m); }; d.onmouseup = () => noteOff(m); d.onmouseleave = () => noteOff(m);
+  d.addEventListener('touchstart', (e) => { e.preventDefault(); noteOn(m); }, { passive: false });
+  d.addEventListener('touchend', (e) => { e.preventDefault(); noteOff(m); }, { passive: false });
+  d.addEventListener('touchcancel', () => noteOff(m));
+  kb.appendChild(d);
+}
+let kbT = 1, kbStart = wIdx(48);
+const sent = {}, heldK = {};
+const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+function kbBase() { let m = whiteMidi[kbStart]; while (m % 12 !== 0) m++; return m + 12; }   // the computer keys A..K play the octave after the first C in view
+function kbShow() {
+  kb.style.transform = 'translateX(' + (-kbStart * 100 / NW) + '%)';
+  document.querySelectorAll('#keyboard .kl').forEach(x => { x.textContent = ''; });
+  const base = kbBase(); for (const k in KO) { const e = document.getElementById('k' + (base + KO[k])); if (e) e.querySelector('.kl').textContent = k.toUpperCase(); }
+  document.getElementById('kbOctV').textContent = noteName(whiteMidi[kbStart]) + ' – ' + noteName(whiteMidi[Math.min(whiteMidi.length - 1, kbStart + VIS - 1)]);
+  const w = kbMap.querySelector('.win'); if (w) { w.style.left = (kbStart / NW * 100) + '%'; w.style.width = (VIS / NW * 100) + '%'; }
+}
+function kbMove(s) { kbStart = Math.max(0, Math.min(NW - VIS, Math.round(s))); kbShow(); }
+for (let o = 1; o <= 8; o++) { const s = document.createElement('span'); s.className = 'oc'; s.style.left = (wIdx(12 * (o + 1)) / NW * 100) + '%'; s.textContent = 'C' + o; kbMap.appendChild(s); }
+{ const w = document.createElement('div'); w.className = 'win'; kbMap.appendChild(w); }
+{ let drag = false; const at = e => { const r = kbMap.getBoundingClientRect(); kbMove((e.clientX - r.left) / r.width * NW - VIS / 2); };
+  kbMap.addEventListener('pointerdown', e => { drag = true; kbMap.setPointerCapture(e.pointerId); at(e); }); kbMap.addEventListener('pointermove', e => { if (drag) at(e); }); kbMap.addEventListener('pointerup', () => { drag = false; }); }
+kbWin.addEventListener('wheel', e => { e.preventDefault(); kbMove(kbStart + 2 * Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
+kbShow();
 function toggleKbT(b) { const n = kbT ^ b; if (!n) return; kbT = n; for (const k of [1, 2, 4, 8]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); sendParamsToWorklet(); }
-function setKbOct(d) { kbOct = Math.max(-3, Math.min(3, kbOct + d)); document.getElementById('kbOctV').textContent = (kbOct > 0 ? '+' : '') + kbOct; }
-function noteOn(m) { if (sent[m] !== undefined) return; const mm = m + 12 * kbOct; sent[m] = mm; document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:mm}); }
-function noteOff(m) { if (sent[m] === undefined) return; const mm = sent[m]; delete sent[m]; document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:mm}); }
-window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } if (!e.repeat && keyMap[e.key.toLowerCase()]) noteOn(keyMap[e.key.toLowerCase()]); };
-window.onkeyup = e => { if (keyMap[e.key.toLowerCase()]) noteOff(keyMap[e.key.toLowerCase()]); };
+function setKbOct(d) { kbMove(kbStart + 7 * d); }
+function noteOn(m) { if (sent[m] !== undefined) return; sent[m] = m; document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m}); if (window.songRecOn) songRecOn(m); }
+function noteOff(m) { if (sent[m] === undefined) return; delete sent[m]; document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); if (window.songRecOff) songRecOff(m); }
+window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } const k = e.key.toLowerCase(); if (!e.repeat && KO[k] !== undefined && heldK[k] === undefined) { heldK[k] = kbBase() + KO[k]; noteOn(heldK[k]); } };
+window.onkeyup = e => { const k = e.key.toLowerCase(); if (heldK[k] !== undefined) { noteOff(heldK[k]); delete heldK[k]; } };
 if (navigator.requestMIDIAccess) {
   navigator.requestMIDIAccess().then(access => {
     for (const input of access.inputs.values()) {
@@ -658,6 +726,194 @@ const _ib = document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window._dp = e; if (_ib) _ib.style.display = 'inline-block'; });
 if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(); await window._dp.userChoice; window._dp = null; _ib.style.display = 'none'; };
 
+</script>
+<aside id="songPanel" class="song-panel" aria-hidden="true">
+  <div class="sp-hdr"><span>SONG · ARRANGEMENT · MIXER</span><span><button class="hw" id="spFollow">FOLLOW OFF</button> <button class="hw" id="spClose">CLOSE ✕</button></span></div>
+  <div class="sp-tools">
+    <span>LENGTH</span><button class="hw" id="spMinus">−</button><span class="sp-num" id="spBars">16</span><button class="hw" id="spPlus">+</button>
+    <span id="spPre"></span>
+    <button class="hw" id="spScale">SCALE: CHROMATIC</button><button class="hw" id="spRandom">RANDOM</button><span id="spSeed" style="color:#71717a"></span><button class="hw" id="spRec">REC KEYS</button><button class="hw" id="spClearKeys">CLEAR KEYS</button><button class="hw" id="spClear">CLEAR ALL</button>
+  </div>
+  <div class="sp-scroll" id="spScroll"><div id="spGrid"></div></div>
+  <div class="sp-foot">Click or drag the cells to set the layers of each bar; FILTER: click to raise the level (0-3); HARMONY: click moves the tonic one step along the circle of fifths (ctrl-click back), it is the tonic of bass, acid and pad; PATTERN: the acid pattern 0-64 (click +1, ctrl-click -1); RANDOM: an arrangement made at random inside the rules of a set (phrases of 4 bars, build, drop, breakdown, tonic within one step of the circle of fifths); KEYS: record with REC KEYS while the sequencer plays, click a bar to clear its notes. FOLLOW ON: the song drives the layers, the buttons of the page are overridden.</div>
+  <div class="sp-mix">
+    <div class="sp-mix-bar"><span>MIXER</span><span id="spSceneLbl">SCENES</span><button class="hw" id="spStore">STORE</button><span id="spScenes"></span><button class="hw" id="spReset">RESET</button></div>
+    <div class="sp-strips" id="spStrips"></div>
+  </div>
+</aside>
+<script>
+(function () {
+// An arrangement of 4 to 128 bars with random choices inside the rules of a tekno set. The unit of change is the phrase of 4 bars: the layers (kick 1, hats 2, bass 4, acid 8, pad 16) change only at the first bar
+// of a phrase, a build raises the filter step by step before a drop, a breakdown has no kick and no bass and is followed by a rebuild, and the set ends by taking the layers away. The tonic of each phrase is a point
+// of the circle of fifths (12 positions, 7 semitones apart): it stays, or moves one step to the right or to the left of the circle, and the end comes back to the first one. Every section has its own acid pattern (0..64).
+function songGen(bars, seed) {
+  let s = (seed >>> 0) || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const K = 1, H = 2, B = 4, A = 8, P = 16, ALL = K | H | B | A | P;
+  bars = Math.max(4, Math.min(128, bars | 0));
+  const np = Math.ceil(bars / 4), plan = [];
+  const ph = (L, f, sec) => ({ L, f: Array.isArray(f) ? f : [f, f, f, f], sec });
+  const out = np >= 6 ? 2 : np >= 3 ? 1 : 0, body = np - out;
+  let left = body;
+  const push = list => { for (const p of list) { if (left <= 0) break; plan.push(p); left--; } };
+  const intro = n => { const r = []; for (let i = 0; i < n; i++) r.push(ph(i === 0 ? K : K | H, 0, 'intro')); return r; };
+  const build = () => [ph(K | H | B, [0, 0, 1, 1], 'build'), ph(K | H | B | A, [2, 2, 3, 3], 'build')];
+  const drop = n => { const r = []; for (let i = 0; i < n; i++) r.push(ph(ALL, 3, 'drop')); return r; };
+  const breakdown = n => { const r = []; for (let i = 0; i < n; i++) r.push(ph(P | (rnd() < 0.3 ? A : 0), 1, 'break')); return r; };
+  const rebuild = () => [ph(K | H | P, [1, 2, 2, 3], 'build')];
+  if (np === 1) plan.push(ph(K | H | B, [0, 1, 2, 3], 'build'));
+  else if (np === 2) plan.push(ph(K | H | B | A, [0, 1, 2, 3], 'build'), ph(ALL, 3, 'drop'));
+  else {
+    push(intro(Math.min(left, pick([1, 2]))));
+    if (left >= 2) push(build()); else if (left === 1) push([ph(K | H | B | A, [1, 2, 3, 3], 'build')]);
+    push(drop(Math.min(left, pick([2, 4]))));
+    while (left > 0) {
+      if (left >= 4 && rnd() < 0.8) { push(breakdown(Math.min(pick([1, 2]), left - 3))); push(rebuild()); push(drop(Math.min(left, pick([2, 4])))); }
+      else push(drop(left > 4 ? pick([2, 4]) : left));
+    }
+    if (out === 2) plan.push(ph(K | H | B, 2, 'outro'), ph(K, 0, 'outro')); else if (out === 1) plan.push(ph(K | H | B, 2, 'outro'));
+  }
+  const layers = new Array(128).fill(0), filt = new Array(128).fill(0), harm = new Array(128).fill(-1), pat = new Array(128).fill(-1);
+  const cd = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 12 - d); }, near = c => [c, (c + 1) % 12, (c + 11) % 12];
+  const k0 = Math.floor(rnd() * 12); let k = k0, prevSec = '', id = -1, drops = 0;
+  plan.forEach((p, i) => {
+    if (p.sec !== prevSec || (p.sec === 'drop' && plan[i - 1] && plan[i - 1].sec !== 'drop')) {
+      if (p.sec === 'break') k = pick(near(k).filter(c => cd(c, k0) <= 1));
+      else if (p.sec === 'outro') k = k0;
+      else if (p.sec === 'drop') { drops++; k = drops === 1 ? k0 : pick(near(k).filter(c => cd(c, k0) <= 1)); }
+      else if (i > 0 && p.sec === 'build') k = prevSec === 'break' ? k : k0;
+      let n; do { n = Math.floor(rnd() * 65); } while (n === id); id = n;
+    } else if (p.sec === 'drop' && rnd() < 0.6) k = pick(near(k).filter(c => cd(c, k0) <= 1));
+    prevSec = p.sec;
+    for (let j = 0; j < 4; j++) { const b = i * 4 + j; if (b >= bars) break; layers[b] = p.L; filt[b] = p.f[j]; harm[b] = (k * 7) % 12; pat[b] = id; }
+  });
+  return { layers, filt, harm, pat };
+}
+
+  const ROWS = [['KICK', 1], ['HATS', 2], ['BASS', 4], ['ACID', 8], ['PAD', 16]], CH = ['KICK', 'HATS', 'BASS', 'ACID', 'PAD', 'POLY', 'KEYS', 'MASTER'], CW = 24;
+  let song = { on: false, bars: 16, layers: new Array(128).fill(0), filt: new Array(128).fill(0), harm: new Array(128).fill(-1), pat: new Array(128).fill(-1), keys: [] };
+  try { const s = JSON.parse(localStorage.getItem('lich_song')); if (s && s.layers) song = Object.assign(song, s); } catch (e) {}
+  if (!song.harm) song.harm = new Array(128).fill(-1); if (!song.pat) song.pat = new Array(128).fill(-1);
+  const PCN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], KEYS_ROW = 8;
+  let mix = { g: new Array(8).fill(1.0), mute: new Array(8).fill(false), solo: new Array(8).fill(false), scenes: [null, null, null, null] };
+  try { const s = JSON.parse(localStorage.getItem('lich_mix')); if (s && s.g) mix = Object.assign(mix, s); } catch (e) {}
+  let rec = false, storing = false, curBar = 0, curStep = 0, absStep = 0, phBar = -1, paint = null; const pending = {}, cols = [], rowEls = [];
+  const $ = id => document.getElementById(id), panel = $('songPanel'), grid = $('spGrid'), scroll = $('spScroll');
+  const save = () => { try { localStorage.setItem('lich_song', JSON.stringify(song)); } catch (e) {} };
+  const saveMix = () => { try { localStorage.setItem('lich_mix', JSON.stringify(mix)); } catch (e) {} };
+  function send() { if (typeof node === 'undefined' || !node) return; node.port.postMessage({ type: 'song', on: song.on, bars: song.bars, layers: song.layers.slice(0, 128), filt: song.filt.slice(0, 128), harm: song.harm.slice(0, 128), pat: song.pat.slice(0, 128), keys: song.keys.filter(k => k[0] < song.bars) }); }
+  window.songSend = send; window.songMixSend = () => { sendMix(); sendScale(); };
+  const SCN = ['SCALE: CHROMATIC', 'SCALE: HARMONIC MINOR', 'SCALE: NATURAL MINOR']; let scaleMode = 0; try { scaleMode = Math.max(0, Math.min(2, +localStorage.getItem('lich_scale') || 0)); } catch (e) {}
+  function sendScale() { if (typeof node === 'undefined' || !node) return; node.port.postMessage({ type: 'scale', mode: scaleMode }); }
+  const keyCount = b => song.keys.reduce((n, k) => n + (k[0] === b ? 1 : 0), 0);
+  function paintCell(r, b) {
+    const c = rowEls[r] && rowEls[r][b]; if (!c) return;
+    if (r < 5) c.classList.toggle('on', !!(song.layers[b] & ROWS[r][1]));
+    else if (r === 5) { const l = song.filt[b] & 3; c.firstChild.style.height = (14 + 28 * l) + '%'; }
+    else if (r === 6) { const h = song.harm[b]; c.textContent = h < 0 ? '' : PCN[h]; c.classList.toggle('on', h >= 0); }
+    else if (r === 7) { const p = song.pat[b]; c.textContent = p < 0 ? '' : String(p); c.classList.toggle('on', p >= 0); }
+    else { const n = keyCount(b); c.classList.toggle('on', n > 0); c.title = n + ' notes'; }
+  }
+  function build() {
+    grid.innerHTML = ''; cols.length = 0; rowEls.length = 0;
+    const mk = (label, cls) => { const row = document.createElement('div'); row.className = 'sp-row ' + (cls || ''); const l = document.createElement('div'); l.className = 'sp-lab'; l.textContent = label; row.appendChild(l); grid.appendChild(row); return row; };
+    const ruler = mk('BAR', 'sp-ruler');
+    for (let b = 0; b < 128; b++) {
+      const c = document.createElement('div'); c.className = 'sp-c' + (b % 4 === 0 && b > 0 ? ' q' : '') + (b >= song.bars ? ' off' : ''); c.textContent = b % 4 === 0 ? String(b + 1) : ''; ruler.appendChild(c); cols[b] = [c];
+    }
+    const names = ROWS.map(r => r[0]).concat(['FILTER', 'HARMONY', 'PATTERN', 'KEYS']);
+    names.forEach((nm, r) => {
+      const row = mk(nm); rowEls[r] = [];
+      for (let b = 0; b < 128; b++) {
+        const c = document.createElement('div'); c.className = 'sp-c' + (b % 4 === 0 && b > 0 ? ' q' : '') + (b >= song.bars ? ' off' : ''); c.dataset.r = r; c.dataset.b = b;
+        if (r === 5) { const f = document.createElement('div'); f.className = 'fl'; c.appendChild(f); } else if (r === KEYS_ROW) { const d = document.createElement('div'); d.className = 'kd'; c.appendChild(d); } else if (r === 6 || r === 7) c.classList.add('tx');
+        row.appendChild(c); rowEls[r][b] = c; cols[b].push(c); paintCell(r, b);
+      }
+    });
+    $('spBars').textContent = song.bars; phBar = -1;
+  }
+  function setBars(n) { song.bars = Math.max(4, Math.min(128, n)); for (let b = 0; b < 128; b++) cols[b].forEach(c => c.classList.toggle('off', b >= song.bars)); $('spBars').textContent = song.bars; save(); send(); }
+  function apply(r, b, v) {
+    if (r < 5) { const bit = ROWS[r][1]; song.layers[b] = v ? (song.layers[b] | bit) : (song.layers[b] & ~bit); }
+    else if (r === 5) song.filt[b] = v & 3;
+    else if (r === 6) song.harm[b] = v;
+    else if (r === 7) song.pat[b] = v;
+    else song.keys = song.keys.filter(k => k[0] !== b);
+    paintCell(r, b);
+  }
+  grid.addEventListener('pointerdown', e => {
+    const c = e.target.closest('.sp-c[data-r]'); if (!c) return; e.preventDefault();
+    const r = +c.dataset.r, b = +c.dataset.b; let v;
+    if (r < 5) v = !(song.layers[b] & ROWS[r][1]); else if (r === 5) v = (song.filt[b] + 1) & 3;
+    else if (r === 6) { const h = song.harm[b], k = h < 0 ? -1 : (h * 7) % 12; v = e.ctrlKey ? (k <= 0 ? -1 : ((k - 1) * 7) % 12) : (k + 1 > 11 ? -1 : ((k + 1) * 7) % 12); }
+    else if (r === 7) { const p = song.pat[b]; v = e.ctrlKey ? (p < 0 ? 64 : p - 1) : (p + 1 > 64 ? -1 : p + 1); }
+    else v = 0;
+    paint = { r, v }; apply(r, b, v);
+  });
+  window.addEventListener('pointermove', e => { if (!paint || !(e.buttons & 1)) return; const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.sp-c[data-r]'); if (c && +c.dataset.r === paint.r) apply(paint.r, +c.dataset.b, paint.v); });
+  window.addEventListener('pointerup', () => { if (paint) { paint = null; save(); send(); } });
+  function setPH(b) {
+    if (phBar >= 0 && cols[phBar]) cols[phBar].forEach(c => c.classList.remove('ph'));
+    phBar = b; if (cols[b]) cols[b].forEach(c => c.classList.add('ph'));
+    if (panel.classList.contains('open')) { const x = b * CW + 60; if (x < scroll.scrollLeft + 60 || x > scroll.scrollLeft + scroll.clientWidth - 40) scroll.scrollLeft = Math.max(0, x - scroll.clientWidth / 2); }
+  }
+  // the mixer: the gains that the worklet gets are the faders with the mutes and the solos applied (the master is not muted by a solo)
+  function sendMix() {
+    const anySolo = mix.solo.slice(0, 7).some(Boolean);
+    const g = mix.g.map((v, c) => c === 7 ? (mix.mute[7] ? 0 : v) : ((mix.mute[c] || (anySolo && !mix.solo[c])) ? 0 : v));
+    if (typeof node !== 'undefined' && node) node.port.postMessage({ type: 'mix', g });
+  }
+  const strips = $('spStrips'), meterEls = [], valEls = [], faders = [], muBtns = [], soBtns = [];
+  CH.forEach((nm, c) => {
+    const s = document.createElement('div'); s.className = 'sp-strip' + (c === 7 ? ' master' : '');
+    s.innerHTML = '<div class="nm">' + nm + '</div><div class="fd"><input type="range" min="0" max="1.5" step="0.01" value="1"><div class="mt"><i></i></div></div><div class="vv"></div><div class="ms"><button class="mu">M</button>' + (c === 7 ? '' : '<button class="so">S</button>') + '</div>';
+    strips.appendChild(s);
+    const f = s.querySelector('input'), vv = s.querySelector('.vv'), mu = s.querySelector('.mu'), so = s.querySelector('.so');
+    faders[c] = f; valEls[c] = vv; meterEls[c] = s.querySelector('.mt i'); muBtns[c] = mu; soBtns[c] = so;
+    f.oninput = () => { mix.g[c] = +f.value; vv.textContent = (+f.value).toFixed(2); saveMix(); sendMix(); };
+    mu.onclick = () => { mix.mute[c] = !mix.mute[c]; mu.classList.toggle('on', mix.mute[c]); saveMix(); sendMix(); };
+    if (so) so.onclick = () => { mix.solo[c] = !mix.solo[c]; so.classList.toggle('on', mix.solo[c]); saveMix(); sendMix(); };
+  });
+  function showMix() { CH.forEach((_, c) => { faders[c].value = mix.g[c]; valEls[c].textContent = (+mix.g[c]).toFixed(2); muBtns[c].classList.toggle('on', !!mix.mute[c]); if (soBtns[c]) soBtns[c].classList.toggle('on', !!mix.solo[c]); }); }
+  const sc = $('spScenes'); ['A', 'B', 'C', 'D'].forEach((n, i) => {
+    const b = document.createElement('button'); b.className = 'hw'; b.textContent = n; b.style.cssText = 'padding:2px 7px;font-size:0.62rem'; sc.appendChild(b);
+    b.onclick = () => {
+      if (storing) { mix.scenes[i] = { g: mix.g.slice(), mute: mix.mute.slice(), solo: mix.solo.slice() }; storing = false; $('spStore').classList.remove('on'); b.classList.add('play-on'); }
+      else if (mix.scenes[i]) { mix.g = mix.scenes[i].g.slice(); mix.mute = mix.scenes[i].mute.slice(); mix.solo = mix.scenes[i].solo.slice(); showMix(); sendMix(); }
+      saveMix();
+    };
+    if (mix.scenes[i]) b.classList.add('play-on');
+  });
+  $('spStore').onclick = () => { storing = !storing; $('spStore').classList.toggle('on', storing); };
+  $('spReset').onclick = () => { mix.g.fill(1.0); mix.mute.fill(false); mix.solo.fill(false); showMix(); saveMix(); sendMix(); };
+  let mtLast = 0;
+  function meters(v) { for (let c = 0; c < 8; c++) { const h = Math.min(100, Math.round(100 * Math.pow(Math.min(1.0, v[c] * 1.6), 0.6))); meterEls[c].style.height = h + '%'; } }
+  window.songMsg = d => {
+    if (d.type === 'bar') { curBar = d.bar; setPH(d.bar); } else if (d.type === 'step') { curStep = d.step; absStep++; } else if (d.type === 'meters' && panel.classList.contains('open')) meters(d.v);
+  };
+  // the keyboard: a note played while REC KEYS is on and the sequencer plays is stored at the bar and step where it started, with its length in steps
+  window.songRecOn = mm => { if (rec && playing) pending[mm] = { bar: curBar, step: curStep, abs: absStep }; };
+  window.songRecOff = mm => {
+    const p = pending[mm]; if (!p) return; delete pending[mm];
+    song.keys.push([p.bar, p.step, mm, Math.max(1, Math.min(16, absStep - p.abs))]); paintCell(KEYS_ROW, p.bar); save(); send();
+  };
+  $('songBtn').onclick = () => { const o = panel.classList.toggle('open'); panel.setAttribute('aria-hidden', String(!o)); $('songBtn').classList.toggle('on', o); if (o) { send(); sendMix(); sendScale(); } };
+  $('spClose').onclick = () => { panel.classList.remove('open'); $('songBtn').classList.remove('on'); };
+  $('spFollow').onclick = () => { song.on = !song.on; $('spFollow').textContent = song.on ? 'FOLLOW ON' : 'FOLLOW OFF'; $('spFollow').classList.toggle('on', song.on); save(); send(); };
+  $('spMinus').onclick = () => setBars(song.bars - 4); $('spPlus').onclick = () => setBars(song.bars + 4);
+  [4, 8, 16, 32, 64, 128].forEach(n => { const b = document.createElement('button'); b.className = 'hw'; b.textContent = n; b.style.cssText = 'padding:2px 6px;font-size:0.62rem'; b.onclick = () => setBars(n); $('spPre').appendChild(b); });
+  $('spRec').onclick = () => { rec = !rec; $('spRec').classList.toggle('on', rec); };
+  $('spClearKeys').onclick = () => { song.keys = []; for (let b = 0; b < 128; b++) paintCell(KEYS_ROW, b); save(); send(); };
+  $('spClear').onclick = () => { song.layers.fill(0); song.filt.fill(0); song.harm.fill(-1); song.pat.fill(-1); song.keys = []; for (let r = 0; r < 9; r++) for (let b = 0; b < 128; b++) paintCell(r, b); save(); send(); };
+  let lastSeed = 0;
+  $('spRandom').onclick = () => { lastSeed = (Date.now() ^ (Math.random() * 4294967296)) >>> 0; const g = songGen(song.bars, lastSeed); song.layers = g.layers; song.filt = g.filt; song.harm = g.harm; song.pat = g.pat; for (let r = 0; r < 8; r++) for (let b = 0; b < 128; b++) paintCell(r, b); $('spSeed').textContent = 'SEED ' + lastSeed; save(); send(); };
+  $('spFollow').textContent = song.on ? 'FOLLOW ON' : 'FOLLOW OFF'; $('spFollow').classList.toggle('on', song.on);
+  $('spScale').textContent = SCN[scaleMode]; $('spScale').classList.toggle('on', scaleMode > 0);
+  $('spScale').onclick = () => { scaleMode = (scaleMode + 1) % 3; $('spScale').textContent = SCN[scaleMode]; $('spScale').classList.toggle('on', scaleMode > 0); try { localStorage.setItem('lich_scale', String(scaleMode)); } catch (e) {} sendScale(); };
+  build(); showMix();
+  window.songApi = { song: () => song, gen: songGen };
+})();
 </script>
 </body>
 </html>
