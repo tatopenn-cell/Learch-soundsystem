@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <vector>
 #include <emscripten/emscripten.h>
 #include "lerch_phi_native.hpp"
 #include "lerch_table_fast.hpp"
@@ -31,7 +32,24 @@ static inline double hardy_theta(double t) {
     return (t >= 0.0) ? th : -th;
 }
 
+// the weights of the effect of the oscillator, one per harmonic (computed in zeta_lab.wasm), and whether they are applied to the next table
+static float g_fx[TABLE_SIZE / 2 + 1];
+static bool g_fx_on = false;
+
+// multiplies harmonic k of the complex table tL + i tR by g_fx[k]
+static void apply_fx(double* tL, double* tR)
+{
+   static std::vector<std::complex<double>> x(TABLE_SIZE);
+   for (int i = 0; i < TABLE_SIZE; ++i) x[i] = std::complex<double>(tL[i], -tR[i]);
+   lerch_table::fft_plus(x);   // conj of the forward transform
+   for (int k = 0; k < TABLE_SIZE; ++k) x[k] = std::conj(x[k]) * (static_cast<double>(g_fx[std::min(k, TABLE_SIZE - k)]) / TABLE_SIZE);
+   lerch_table::fft_plus(x);
+   for (int i = 0; i < TABLE_SIZE; ++i) { tL[i] = x[i].real(); tR[i] = x[i].imag(); }
+}
+
 extern "C" {
+EMSCRIPTEN_KEEPALIVE float* get_fx_ptr() { return g_fx; }
+EMSCRIPTEN_KEEPALIVE void set_fx(int on) { g_fx_on = on != 0; }
 EMSCRIPTEN_KEEPALIVE int get_table_size() { return TABLE_SIZE; }
 EMSCRIPTEN_KEEPALIVE int get_scan_size() { return SCAN_SIZE; }
 EMSCRIPTEN_KEEPALIVE float* get_slot_L_ptr(int s) { return g_table_L[s & 3]; }
@@ -100,6 +118,12 @@ EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re
         }
         if (slot >= 1) v *= std::polar(1.0, z_arg * std::sin(th));
         tL[i] = v.real(); tR[i] = v.imag(); mL += tL[i]; mR += tR[i];
+    }
+    if (g_fx_on)
+    {
+        apply_fx(tL, tR);
+        mL = 0.0; mR = 0.0;
+        for (int i = 0; i < TABLE_SIZE; ++i) { mL += tL[i]; mR += tR[i]; }
     }
     mL /= TABLE_SIZE; mR /= TABLE_SIZE;
     double amp = 1e-12;

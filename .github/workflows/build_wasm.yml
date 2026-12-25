@@ -27,9 +27,9 @@ jobs:
           mkdir -p preview
           em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
             -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -s ALLOW_MEMORY_GROWTH=1 -o preview/lich_engine.js
-          em++ -O3 -std=c++17 src/zeta_lab.cpp -I src -I boost_math/include -DBOOST_MATH_STANDALONE -s WASM=1 -s MODULARIZE=1 -s EXPORT_NAME=ZetaLab \
+          em++ -O3 -std=c++17 src/zeta_lab.cpp -I src -I boost_math/include -DBOOST_MATH_STANDALONE -fexceptions -s WASM=1 -s MODULARIZE=1 -s EXPORT_NAME=ZetaLab \
             -s EXPORTED_RUNTIME_METHODS='["HEAPF32","HEAPF64"]' -s ALLOW_MEMORY_GROWTH=1 -o preview/zeta_lab.js
-          cp preview_src/index.html preview_src/lich_worklet.js preview_src/zeta_lab_ui.js preview_src/sound_lab.js preview/
+          cp preview_src/index.html preview_src/lich_worklet.js preview_src/zeta_lab_ui.js preview_src/sound_lab.js preview_src/fx3d.js preview/
           ls -l preview
       - name: Commit the preview
         run: |
