@@ -26,7 +26,11 @@ class LichProcessor extends AudioWorkletProcessor {
 
     this.hatsOn = false; this.hatsVol = 0.12; this.hatGroove = 0;
     this.hatClosedDec = 0.026; this.hatOpenDec = 0.22; this.hatTone = 0.89;
-    this.hatEnv = 0.0; this.hatCurDec = 0.026;
+    this.hatEnv = 0.0; this.hatCurDec = 0.026; this.atk = { kick: 0, hats: 0, poly: 0, bass: 0, pad: 0 }; this.padRel = 0; this.hatRise = 1.0; this.polyRise = 1.0;
+    // sustain level and release time of the instruments; a hit without a note off has a gate of one sixteenth, or lasts while a key is held
+    this.sus = { kick: 0, pad: 1, acid: 1, poly: 0, bass: 0, hats: 0 }; this.rel = { kick: 0.05, poly: 0.06, bass: 0.03, hats: 0.03 }; this.dec = { acid: 0.18, pad: 0.18 };
+    this.gateN = { kick: 0, poly: 0, hats: 0 }; this.hold = { kick: 0, poly: 0, hats: 0 }; this.padSus = 1.0; this.resoOf = {}; this.kin = {};
+    this.phiOn = false; this.phi = {}; this.age = { kick: { n: 0 }, hats: { n: 0 }, poly: { n: 0 }, pad: { n: 0 } };
     this.hatPhases = new Float32Array(6);
     this.hatFreqs = [3284.8, 4870.4, 5913.6, 8363.2, 8640.0, 12800.0];
     this.hatSeed = 1234567;
@@ -110,6 +114,7 @@ class LichProcessor extends AudioWorkletProcessor {
       const m = e.data;
       if (m.type === 'slotTable') {
         const s = m.slot | 0;
+        if (s > 4 && s !== 61 && m.from !== undefined) this.kin[s] = m.from;
         this.ensureSlot(s, m.from);
         if (s === 4) this.bassSlot = 4;
         const a = this.xfade[s], b = 1.0 - a;
@@ -128,6 +133,10 @@ class LichProcessor extends AudioWorkletProcessor {
         this.tabV[s]++;
         this.xfade[s] = 0.0;
         if (s === 61) { let e = 0.0; for (let i = 0; i < this.N; i++) e += this.currL[s][i] * this.currL[s][i]; this.hatGain = 0.8 / Math.max(0.05, Math.sqrt(e / this.N)); }
+      } else if (m.type === 'envelopes') {
+        // attack and release of the instruments, seconds; 0 keeps the built-in curve. The gain follows z^n with z = exp(-1 / (tau fs))
+        Object.assign(this.atk, m.atk); Object.assign(this.sus, m.sus); Object.assign(this.rel, m.rel); Object.assign(this.dec, m.dec); this.phiOn = !!m.phiOn; this.phi = m.phi || {};
+        if (JSON.stringify(this.resoOf) !== JSON.stringify(m.reso)) { this.resoOf = m.reso; for (let s = 0; s < this.currL.length; s++) if (this.currL[s]) this.blendSlot(s); } this.padRel = m.padRel; this.bassDecK = Math.exp(-1.0 / (Math.max(0.005, m.bassDec) * sampleRate));
       } else if (m.type === 'scale') {
         this.scaleMode = Math.max(0, Math.min(2, (m.mode | 0))); this.patCache = [null, null, null, null];
       } else if (m.type === 'mix') {
@@ -181,7 +190,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.grid) this.matrixGrid.set(m.grid);
         if (m.amount !== undefined) this.matrixAmt = m.amount;
       } else if (m.type === 'choirRatios' && m.ratios) { this.choirRatios.set(m.ratios); if (m.weights) this.choirWeights.set(m.weights); } else if (m.type === 'layers') {
-        this.padOn = m.padOn; this.padChordMode = m.padChordMode || 0; this.padMetric = m.padMetric || 0; this.padVol = m.padVol; if (m.padVoices !== undefined) this.padVoices = Math.min(32.0, Math.max(1.0, m.padVoices));
+        if (m.padOn && !this.padOn) { this.padSus = 1.0; this.age.pad.n = 0; } this.padOn = m.padOn; this.padChordMode = m.padChordMode || 0; this.padMetric = m.padMetric || 0; this.padVol = m.padVol; if (m.padVoices !== undefined) this.padVoices = Math.min(32.0, Math.max(1.0, m.padVoices));
         this.polyOn = m.polyOn; this.polyMode = m.polyMode || 0; this.polyOct = m.polyOct || 2;
         if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
@@ -212,6 +221,27 @@ class LichProcessor extends AudioWorkletProcessor {
   }
 
   // a table slot beyond the four of the instruments (bass 4, one per clip with its own sound 5..60, hats 61): allocated at its first table, starting from the table it takes over from
+  // the step of a one-pole rise of time constant tau (seconds), or the built-in step when tau is 0
+  riseK(tau, dflt) { return tau > 0 ? 1.0 - Math.exp(-1.0 / (tau * sampleRate)) : dflt; }
+  // SUSTAIN Phi: the shape of the held level follows the modulus of the term k of Phi(z, s, a) = sum z^k / (a + k)^s of the instrument,
+  // k in beats since the note: |z|^k |a / (a + k)|^sigma, with the slowing pulse of the phase tau ln|(a + k) / a|. Computed once every 128 samples
+  shape(kind, h) {
+    const n = h.n || 0; h.n = n + 1;
+    const p = this.phi[kind];
+    if (!this.phiOn || !p) return 1.0;
+    if ((n & 127) === 0) {
+      const k = n * this.bpm / (60.0 * sampleRate), [r, sigma, tau, ar, ai] = p, q = Math.hypot(ar + k, ai) / Math.max(1e-6, Math.hypot(ar, ai));
+      h.v = Math.pow(r, k) * Math.pow(q, -sigma) * (1.0 - 0.15 * (1.0 - Math.cos(tau * Math.log(q))));
+    }
+    return h.v;
+  }
+  // the level that a hit holds: the sustain while its gate is open, then the release
+  held(k, kb) {
+    if (this.gateN[k] > 0 || (kb && this.heldNotes.length > 0)) { this.gateN[k]--; this.hold[k] = this.sus[k] * this.shape(k, this.age[k]); }
+    else this.hold[k] *= Math.exp(-1.0 / (Math.max(0.005, this.rel[k]) * sampleRate));
+    return this.hold[k];
+  }
+  gateLen() { return Math.round(sampleRate * 15.0 / this.bpm); }
   ensureSlot(s, from) {
     if (this.currL[s]) return;
     const f = from === undefined || !this.currL[from] ? (s === 4 ? 2 : 0) : from;
@@ -313,14 +343,15 @@ class LichProcessor extends AudioWorkletProcessor {
     const g = (vel || 100) / 100, t = targets || this.kbTargets, freq = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
     if (t & 1) { this.triggerVoice(midi, auto, acc || vel >= 112, this.slotFor(slot, auto, 3, 2)); this.voices[this.voices.length - 1].acid = !!(t & 64); }
     if (t & 2) {
+      this.padSus = 1.0; this.age.pad.n = 0;
       this.padSlot = this.slotFor(slot, auto, 4, 1);
       if (this.padKbG < 0.01 && !this.padOn) for (let v = 0; v < 32; v++) this.padCurFreqs[v] = freq * [1.0, 1.2, 1.5][v % 3];
       this.padKbF = freq; this.kbTones = [freq, freq * 1.2, freq * 1.5]; this.padKbHeld = true;
     }
-    if (t & 4) { this.polySlot = this.slotFor(slot, auto, 5, 3); this.polyFreq = freq; this.polyEnv = g; this.polyEg = 1.0; this.polyKb = true; }
-    if (t & 8) { this.kickSlot = this.slotFor(slot, auto, 0, 0); this.kickKbF = Math.min(170.0, Math.max(32.0, freq * 0.25)); this.kickKb = true; this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; }
-    if (t & 16) { let b = this.bassV[1]; for (let i = 2; i < 6; i++) if (this.bassV[i].env < b.env) b = this.bassV[i]; b.slot = this.slotFor(slot, auto, 2, this.bassSlot); b.freq = freq; b.env = g; b.kb = true; }
-    if (t & 32) { this.hatSlotNow = this.slotFor(slot, auto, 1, 61); this.hatEnv = 0.95 * g; this.hatCurDec = Math.max(0.010, this.hatClosedDec); this.hatKb = true; }
+    if (t & 4) { this.polySlot = this.slotFor(slot, auto, 5, 3); this.polyFreq = freq; this.polyRise = 0.0; this.gateN.poly = this.gateLen(); this.age.poly.n = 0; this.polyEnv = g; this.polyEg = 1.0; this.polyKb = true; }
+    if (t & 8) { this.kickSlot = this.slotFor(slot, auto, 0, 0); this.kickKbF = Math.min(170.0, Math.max(32.0, freq * 0.25)); this.kickKb = true; this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; this.gateN.kick = this.gateLen(); this.age.kick.n = 0; }
+    if (t & 16) { let b = this.bassV[1]; for (let i = 2; i < 6; i++) if (this.bassV[i].env < b.env) b = this.bassV[i]; b.slot = this.slotFor(slot, auto, 2, this.bassSlot); b.freq = freq; b.env = g; b.kb = true; b.gateN = this.gateLen(); b.n = 0; }
+    if (t & 32) { this.hatSlotNow = this.slotFor(slot, auto, 1, 61); this.hatRise = 0.0; this.gateN.hats = this.gateLen(); this.age.hats.n = 0; this.hatEnv = 0.95 * g; this.hatCurDec = Math.max(0.010, this.hatClosedDec); this.hatKb = true; }
   }
   // ---- session clips ----
   // the instrument of a track; KEYS keeps the choice made on the keyboard
@@ -426,7 +457,7 @@ class LichProcessor extends AudioWorkletProcessor {
   onClockStep(step) {
     if (step === 0) this.barCount++;
     this.padStep++;
-    if (this.bassOn && (step === 3 || step === 11 || step === 14)) { const b = this.bassV[0]; b.freq = 440.0 * Math.pow(2.0, (this.tonicMidi(43) - 69.0) / 12.0); b.env = step === 3 ? 0.58 : 1.0; b.slot = this.layerSlot(2, this.bassSlot); }
+    if (this.bassOn && (step === 3 || step === 11 || step === 14)) { const b = this.bassV[0]; b.freq = 440.0 * Math.pow(2.0, (this.tonicMidi(43) - 69.0) / 12.0); b.env = step === 3 ? 0.58 : 1.0; b.gateN = this.gateLen(); b.n = 0; b.slot = this.layerSlot(2, this.bassSlot); }
     if (!(this.padGateOn && this.padMode === 0)) this.padGateTarget = 1.0;
     else if (this.padGatePattern()[step & 15] && !(this.kickOn && this.playing && step % 4 === 0)) this.padGateTarget = 1.0;
 
@@ -500,14 +531,17 @@ class LichProcessor extends AudioWorkletProcessor {
       if (note !== null) {
         this.polyFreq = 440.0 * Math.pow(2.0, (note - 69) / 12.0);
         this.polyEg = 1.0;
-      this.polyEnv = 1.0; this.polySlot = this.layerSlot(5, 3);
+      this.polyRise = 0.0; this.gateN.poly = this.gateLen(); this.age.poly.n = 0; this.polyEnv = 1.0; this.polySlot = this.layerSlot(5, 3);
       }
     }
   }
 
   // the tables of a slot with the window of the moment: (wF Fejer + wS sharp + wE emphasis), recomputed only when the window moves
   blendSlot(s) {
-    const T = this.cT, wF = this.wF, wS = this.wS, wE = this.wE, M = this.NL * this.N;
+    const T = this.cT, M = this.NL * this.N, k = this.kin[s] === undefined ? s : this.kin[s];
+    let wF = this.wF, wS = this.wS, wE = this.wE;
+    // the resonance of an instrument overrides the common one (GIBBS)
+    if (this.resoOf[k] !== undefined) { const q = Math.min(2.0, Math.max(0.0, this.resoOf[k])); wF = q <= 1.0 ? 1.0 - q : 0.0; wS = q <= 1.0 ? q : 1.0; wE = q <= 1.0 ? 0.0 : (q - 1.0) * 4.0; }
     const ol = this.bCL[s], or = this.bCR[s], fl = T.FL[s], fr = T.FR[s], sl = T.SL[s], sr = T.SR[s], el = T.EL[s], er = T.ER[s];
     for (let i = 0; i < M; i++) { ol[i] = wF * fl[i] + wS * sl[i] + wE * el[i]; or[i] = wF * fr[i] + wS * sr[i] + wE * er[i]; }
   }
@@ -631,7 +665,7 @@ class LichProcessor extends AudioWorkletProcessor {
           this.lastStep = curStep;
           this.songStep(curStep);
           this.clipStep(this.stepPos | 0);
-          if (this.kickOn && (curStep % 4 === 0)) { this.kickKbF = 0.0; this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; this.kickSlot = this.layerSlot(0, 0); }
+          if (this.kickOn && (curStep % 4 === 0)) { this.kickKbF = 0.0; this.kickPhase = 0.0; this.kickSubPhase = 0.0; this.kickTime = 0.0; this.gateN.kick = this.gateLen(); this.age.kick.n = 0; this.kickSlot = this.layerSlot(0, 0); }
           if (this.hatsOn) {
             const g = this.hatGroove & 3;
             const isOpen = (curStep % 4 === 2);
@@ -650,7 +684,7 @@ class LichProcessor extends AudioWorkletProcessor {
               vel = isOpen ? 0.95 : 0.32;
             }
             if (trig) {
-              this.hatEnv = vel; this.hatSlotNow = this.layerSlot(1, 61);
+              this.hatRise = 0.0; this.gateN.hats = this.gateLen(); this.age.hats.n = 0; this.hatEnv = vel; this.hatSlotNow = this.layerSlot(1, 61);
               this.hatCurDec = isOpen ? Math.max(0.05, this.hatOpenDec) : Math.max(0.010, this.hatClosedDec);
             }
           }
@@ -678,7 +712,7 @@ class LichProcessor extends AudioWorkletProcessor {
       }
 
       let kickSig = 0.0, sidechain = 1.0;
-      if (((this.playing && this.kickOn) || this.kickKb) && this.kickTime < Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay)))) {
+      if (((this.playing && this.kickOn) || this.kickKb) && (this.kickTime < Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay))) || this.hold.kick > 0.001)) {
         const t = this.kickTime;
         const effPunch = Math.max(20.0, this.smKPunch + 95.0 * modKick);
         const effDrive = Math.max(0.8, this.smKDrive + 1.6 * modKick);
@@ -688,22 +722,23 @@ class LichProcessor extends AudioWorkletProcessor {
         const riseTime = 0.008 * (1.0 - 0.92 * att);
         const snapPitch = effPunch * (0.45 * att) * Math.exp(-t * 150.0);
         const fk = (this.kickKbF > 0.0 ? this.kickKbF : this.smKSub) + effPunch * Math.exp(-t * 42.0) + snapPitch;
-        const ek = Math.min(1.0, t / Math.max(0.0005, riseTime)) * Math.exp(-t * this.smKDecay);
+        const ek = Math.min(1.0, t / Math.max(0.0005, riseTime)) * Math.max(Math.exp(-t * this.smKDecay), this.held('kick', this.kickKb));
 
         // Impulso transiente del battente TR-8 nei primi 4.5ms
         const click = (t < 0.0045) ? (this.sampleSlot(this.currL[this.kickSlot] ? this.kickSlot : 0, false, (1350.0 * t) % 1.0) * Math.exp(-t * 850.0) * (0.42 * att)) : 0.0;
         const ks = this.currL[this.kickSlot] ? this.kickSlot : 0, body = this.vrs(ks, false, this.kickPhase, this.kickSt) * ek; this.adv(this.kickSt);
 
-        kickSig = Math.tanh((body + click) * (effDrive * 0.72)) * Math.min(0.88, this.smKickVol * 1.15);
+        kickSig = Math.tanh((body + click) * (effDrive * 0.72)) * Math.min(0.88, this.smKickVol * 1.15) * (this.atk.kick > 0 ? 1.0 - Math.exp(-t / this.atk.kick) : 1.0);
         { const q5 = this.kickPhase + fk / sampleRate; this.kickPhase = q5 >= 1.0 ? q5 - 1.0 : q5; }
         if (t < 0.18) sidechain = 0.30 + 0.70 * (t / 0.18);
       }
       this.kickTime += 1.0 / sampleRate;
-      if (this.kickKb && this.kickTime >= Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay)))) { this.kickKb = false; this.kickKbF = 0.0; }
+      if (this.kickKb && this.hold.kick <= 0.001 && this.kickTime >= Math.max(0.42, Math.min(1.2, 4.0 / Math.max(0.5, this.smKDecay)))) { this.kickKb = false; this.kickKbF = 0.0; }
 
       let hatSig = 0.0;
-      if (this.hatEnv <= 0.0003) this.hatKb = false;
-      if (((this.playing && this.hatsOn) || this.hatKb) && this.hatEnv > 0.0003) {
+      const hh = this.held('hats', this.hatKb), hv = Math.max(this.hatEnv, hh);
+      if (hv <= 0.0003) this.hatKb = false;
+      if (((this.playing && this.hatsOn) || this.hatKb) && hv > 0.0003) {
         // the metal of the hats: the table of the Hurwitz zeta (Lerch at z = 1) read at six incommensurate pitches, no noise generator
         const hs = this.currL[this.hatSlotNow] ? this.hatSlotNow : 0;
         let sum = 0.0;
@@ -718,17 +753,19 @@ class LichProcessor extends AudioWorkletProcessor {
         const hp2 = alpha * (this.hatHp2Out + hp1 - this.hatHp2In);
         this.hatHp2In = hp1; this.hatHp2Out = hp2;
         const hGain = this.smHatsVol * this.smHatsVol * 1.35;
-        hatSig = Math.tanh(hp2 * 1.4) * this.hatEnv * hGain;
+        this.hatRise += (1.0 - this.hatRise) * this.riseK(this.atk.hats, 1.0);
+        hatSig = Math.tanh(hp2 * 1.4) * hv * hGain * this.hatRise;
         this.hatEnv *= Math.exp(-1.0 / (this.hatCurDec * sampleRate));
       }
 
       let padL = 0.0, padR = 0.0;
       if (this.padGateOn && this.padMode === 0 && this.playing) this.padGateTarget *= this.padDecayK; else this.padGateTarget = 1.0;
       this.padGateEnv += (this.padGateTarget - this.padGateEnv) * 0.02;
-      this.padOnG += ((this.padOn ? 1.0 : 0.0) - this.padOnG) * (this.padMode === 0 ? 1.0 : 0.00008);
-      this.padKbG += 0.0012 * ((this.padKbHeld ? 1.0 : 0.0) - this.padKbG);
+      this.padOnG += ((this.padOn ? 1.0 : 0.0) - this.padOnG) * this.riseK(this.padOn ? this.atk.pad : this.padRel, this.padMode === 0 ? 1.0 : 0.00008);
+      this.padKbG += this.riseK(this.padKbHeld ? this.atk.pad : this.padRel, 0.0012) * ((this.padKbHeld ? 1.0 : 0.0) - this.padKbG);
       if (this.padOn || this.padKbG > 0.001 || this.padOnG > 0.001) {
-        const padGk = Math.max(this.padOnG, this.padKbG) * (this.padOn && this.padGateOn && this.padMode === 0 ? this.padGateEnv : 1.0);
+        if (this.padOn || this.padKbHeld) { const to = this.sus.pad * this.shape('pad', this.age.pad); this.padSus = to + (this.padSus - to) * Math.exp(-1.0 / (Math.max(0.005, this.dec.pad) * sampleRate)); }
+        const padGk = this.padSus * Math.max(this.padOnG, this.padKbG) * (this.padOn && this.padGateOn && this.padMode === 0 ? this.padGateEnv : 1.0);
         this.smPadVoices += 0.004 * (this.padVoices - this.smPadVoices);
         const V = this.smPadVoices, maxV = Math.min(32, Math.ceil(V));
         const ps = this.currL[this.padSlot] ? this.padSlot : 1, cL1 = this.currL[ps], cR1 = this.currR[ps];
@@ -769,7 +806,9 @@ class LichProcessor extends AudioWorkletProcessor {
       let activeWeight = 0.0;
       for (let i = this.voices.length - 1; i >= 0; i--) {
         const v = this.voices[i];
-        v.env = v.gate ? Math.min(1.0, v.env + attStep) : Math.max(0.0, v.env - relStep);
+        if (!v.gate) v.env = Math.max(0.0, v.env - relStep);
+        else if (!v.peaked) { v.env = Math.min(1.0, v.env + attStep); v.peaked = v.env >= 1.0; }
+        else { const to = this.sus.acid * this.shape('acid', v.phiAge || (v.phiAge = { n: 0 })); v.env = to + (v.env - to) * Math.exp(-1.0 / (Math.max(0.005, this.dec.acid) * sampleRate)); }
         if (!v.gate && v.env <= 0.0001) { this.voices.splice(i, 1); continue; }
         activeWeight += v.env;
         if (v.c < 0) { const l0 = this.levelFor(v.freq * 1.03); v.c = l0; v.p = l0; v.f = 1.0; v.gs = 1.0; v.gt = 1.0; }
@@ -786,24 +825,28 @@ class LichProcessor extends AudioWorkletProcessor {
       leadL *= this.smGain * sidechain * polyNorm; leadR *= this.smGain * sidechain * polyNorm;
 
       let polyL = 0.0, polyR = 0.0;
-      if ((this.polyOn || this.polyKb) && this.polyEnv > 0.001) {
+      const ph = this.held('poly', this.polyKb), pv = Math.max(this.polyEnv, ph);
+      if ((this.polyOn || this.polyKb) && pv > 0.001) {
         const polyGain = this.smPolyVol <= 0.001 ? 0 : Math.max(0, this.smPolyVol + 0.12 * modPoly) * 0.5;
         const qs = this.currL[this.polySlot] ? this.polySlot : 3;
-        polyL = this.vrs(qs, false, this.polyPhase, this.polySt) * this.polyEnv * polyGain;
-        polyR = this.vrs(qs, true, this.polyPhase, this.polySt) * this.polyEnv * polyGain;
+        this.polyRise += (1.0 - this.polyRise) * this.riseK(this.atk.poly, 1.0);
+        polyL = this.vrs(qs, false, this.polyPhase, this.polySt) * pv * polyGain * this.polyRise;
+        polyR = this.vrs(qs, true, this.polyPhase, this.polySt) * pv * polyGain * this.polyRise;
         this.adv(this.polySt);
         { const q4 = this.polyPhase + this.polyFreq / sampleRate; this.polyPhase = q4 >= 1.0 ? q4 - 1.0 : q4; }
         this.polyEnv *= this.polyDec;
       }
-      if (this.polyEnv <= 0.001) this.polyKb = false;
+      if (pv <= 0.001) this.polyKb = false;
 
       let bassL = 0.0, bassR = 0.0;
       for (let i = 0; i < 6; i++) {
         const b = this.bassV[i];
-        if (!(this.bassOn || b.kb) || !(b.env > 0.0005 || b.envS > 0.0005)) { if (b.env <= 0.0005) b.kb = false; continue; }
-        b.envS += (b.env - b.envS) * 0.03;
+        if (b.gateN > 0 || (b.kb && this.heldNotes.length > 0)) { b.gateN--; b.hold = this.sus.bass * this.shape('bass', b); }
+        else b.hold = (b.hold || 0) * Math.exp(-1.0 / (Math.max(0.005, this.rel.bass) * sampleRate));
+        if (!(this.bassOn || b.kb) || !(b.env > 0.0005 || b.envS > 0.0005 || b.hold > 0.0005)) { if (b.env <= 0.0005) b.kb = false; continue; }
+        b.envS += (b.env - b.envS) * this.riseK(this.atk.bass, 0.03);
         b.env *= this.bassDecK;
-        const bg = b.envS * this.smBassVol * 0.9 * sidechain, sl = this.currL[b.slot] ? b.slot : 2;
+        const bg = Math.max(b.envS, b.hold) * this.smBassVol * 1.8 * sidechain, sl = this.currL[b.slot] ? b.slot : 2;
         bassL += this.vrs(sl, false, b.phase, b.st) * bg;
         bassR += this.vrs(sl, true, b.phase, b.st) * bg;
         this.adv(b.st);
