@@ -1,7 +1,11 @@
 __⚡ Lerch-SOUNDSYSTEM__
 # Analytic complex Synthesizer
 
-<img width="612" height="508" alt="Screenshot 2026-12-21 133236" src="https://github.com/user-attachments/assets/5d5bd33d-c49e-4dbd-8c38-25ff64dcac78" />
+
+
+https://github.com/user-attachments/assets/5a8eaf58-a576-43b0-8507-be12b7f08bf3
+
+
 
 
 
