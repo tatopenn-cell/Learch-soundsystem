@@ -146,12 +146,22 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
     for (const n of pat) { if (n === null) rests++; else { lo = Math.min(lo, n); hi = Math.max(hi, n); } }
   }
   check(seen.size >= 110 && rests > 150 && lo >= 36 && hi < 100, `patterns from the tables: ${seen.size} different of 130, rests ${rests}, notes ${lo.toFixed(1)}..${hi.toFixed(1)}`);
-  const pcs = new Set(); for (let id = 0; id < 65; id++) for (const n of q.lerchPattern(2, id, 36)) if (n !== null) pcs.add(Math.round(((n - q.tonicMidi(36)) % 12 + 12) % 12 * 100) / 100);
-  const ots = new Set(q.SC.map(r => Math.round(12 * Math.log2(r) * 100) / 100));
-  check([...pcs].every(x => ots.has(x)), `every note is the tonic times a degree of the harmonic minor scale (${[...pcs].sort((x, y) => x - y).join(' ')} semitones)`);
+  // the pitches are the 12 points of the unit circle in twelve equal steps; the scale is one of three for the whole piece: 0 chromatic, 1 harmonic minor, 2 natural minor
+  const SETS = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 2, 3, 5, 7, 8, 11], [0, 2, 3, 5, 7, 8, 10]], NAMES = ['chromatic', 'harmonic minor', 'natural minor'];
+  for (let mode = 0; mode < 3; mode++) {
+    q.port.onmessage({ data: { type: 'scale', mode } });
+    const pcs = new Set(), tnow = q.tonicMidi(36); let whole = true;
+    for (let id = 0; id < 65; id++) for (const n of q.lerchPattern(2, id, 36)) if (n !== null) { if (!Number.isInteger(n)) whole = false; pcs.add(((n - tnow) % 12 + 12) % 12); }
+    check(whole && [...pcs].every(x => SETS[mode].includes(x)) && (mode === 0 ? pcs.size >= 10 : pcs.size >= 5), `every note is a whole number of semitones above the tonic and in the ${NAMES[mode]} scale (${[...pcs].sort((x, y) => x - y).join(' ')} semitones)`);
+  }
+  q.port.onmessage({ data: { type: 'scale', mode: 1 } });
   q.heldNotes = [62]; q.holdOn = false;
   const tn = q.tonicMidi(36), pat = q.lerchPattern(2, 3, 36).filter(n => n !== null);
-  check(tn % 12 === 2 && pat.every(n => ots.has(Math.round(((n - tn) % 12 + 12) % 12 * 100) / 100)), `holding D puts the tonic on D (${tn}) and the acid line on its harmonic minor scale`);
+  check(tn % 12 === 2 && pat.every(n => SETS[1].includes(((n - tn) % 12 + 12) % 12)), `holding D puts the tonic on D (${tn}) and the acid line on its harmonic minor scale`);
+  q.heldNotes = [61]; check(q.tonicMidi(36) % 12 === 1, 'holding C# puts the tonic on C# (any of the 12 points)');
+  q.heldNotes = []; q.port.onmessage({ data: { type: 'song', on: true, bars: 4, layers: [4, 4, 4, 4], filt: [0, 0, 0, 0], harm: [0, 7, 2, 9], pat: [], keys: [] } });
+  const tb = []; for (const bar of [0, 1, 2, 3]) { q.songBar = bar; tb.push(q.tonicMidi(43) % 12); }
+  check(tb.join(',') === '0,7,2,9', `the song sets the tonic of each bar (${tb.join(',')})`);
 }
 {
   const x = renderSetup(p => { p.padOn = true; p.padVol = 0.5; p.smPadVol = 0.5; p.padGateOn = true; p.kbTargets = 0; p.playing = true; p.bpm = 140; }, 60, 4.0);
@@ -174,9 +184,9 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   check(slid === 1, 'a slide moves the held voice to the next note without a new trigger');
   const z = new P(); for (let s = 0; s < 4; s++) z.port.onmessage({ data: Object.assign({ type: 'slotTable', slot: s }, tables[s]) });
   z.padOn = true; z.padVol = 0.5; z.smPadVol = 0.5; z.process([], [[new Float32Array(128), new Float32Array(128)]]);
-  const ton = 440 * Math.pow(2, (z.tonicMidi(45) - 69) / 12), lgs = z.SC.map(r => Math.log2(r));
-  const inSet = (f) => { const l = ((Math.log2(f / ton) % 1) + 1) % 1; return lgs.some(g => Math.abs(g % 1 - l) < 1e-6 || Math.abs((g % 1) - l) < 1e-6); };
-  check(z.padTones.every(inSet) && z.padTones[1] > z.padTones[0] && z.padTones[2] > z.padTones[1], `pad chord: a diatonic triad of the harmonic minor on the degree of the strongest harmonic (${z.padTones.map(f => f.toFixed(1)).join(' ')} Hz)`);
+  const ton = 440 * Math.pow(2, (z.tonicMidi(45) - 69) / 12), chordSet = z.chordOffsets();
+  const inSet = (f) => { const s = ((12 * Math.log2(f / ton) % 12) + 12) % 12; return chordSet.some(o => Math.abs(o - s) < 1e-6 || Math.abs(o - s + 12) < 1e-6 || Math.abs(o - s - 12) < 1e-6); };
+  check(z.padTones.every(inSet) && z.padTones[1] > z.padTones[0] && z.padTones[2] > z.padTones[1], `pad chord: a triad of the harmonic minor degrees (twelve equal steps) on the degree of the strongest harmonic (${z.padTones.map(f => f.toFixed(1)).join(' ')} Hz)`);
 }
 {
   const kick = renderSetup(p => { p.kbTargets = 0; p.kSub = p.smKSub = 48; p.kPunch = p.smKPunch = 50; p.kDecay = p.smKDecay = 3.0; p.kDrive = p.smKDrive = 1.0; p.kAttack = p.smKAttack = 0.35; p.kHarm = 1.5; p.kickOn = true; p.playing = true; p.bpm = 155; }, 60, 3.0);
@@ -196,8 +206,13 @@ for (const [bit, name] of [[1, 'lead'], [2, 'pad'], [4, 'poly'], [8, 'kick']]) {
   q.padMode = 1; q.padOn = true; q.process([], [[new Float32Array(128), new Float32Array(128)]]);
   let vmin = 9, vmax = 0; for (let v = 0; v < 8; v++) { vmin = Math.min(vmin, q.padVib[v]); vmax = Math.max(vmax, q.padVib[v]); }
   check(vmax - vmin > 0.002 && vmax < 1.01 && vmin > 0.99, `violins: vibrato out of phase between voices (pitch factor ${vmin.toFixed(4)}..${vmax.toFixed(4)})`);
-  const lo = pad(2, p => { p.stepPos = 0; }), hi = pad(2, p => { p.stepPos = 32; });
-  const rr = hf(hi, 57600, 76800) / hf(lo, 57600, 76800);
-  check(rr > 2, `acid drone: brightness with the sweep open / closed = ${rr.toFixed(1)}`);
+  // the brightness counts the harmonics under the cutoff, so it steps with the pitch: the check is made on the 12 tonics (the 12 points of the circle) and asks for the weakest one
+  let rrMin = 1e9, rrAt = 0;
+  for (let midi = 55; midi < 67; midi++) {
+    const padAt = (mode, extra) => renderSetup(p => { p.kbTargets = 0; p.padOn = true; p.padVol = 0.5; p.smPadVol = 0.5; p.padMode = mode; if (extra) extra(p); }, midi, 1.6);
+    const lo = padAt(2, p => { p.stepPos = 0; }), hi = padAt(2, p => { p.stepPos = 32; });
+    const rr = hf(hi, 57600, 76800) / hf(lo, 57600, 76800); if (rr < rrMin) { rrMin = rr; rrAt = midi; }
+  }
+  check(rrMin > 1.5, `acid drone: brightness with the sweep open / closed, the weakest of the 12 tonics (note ${rrAt}) = ${rrMin.toFixed(2)}`);
 }
 process.exit(failures ? 1 : 0);
