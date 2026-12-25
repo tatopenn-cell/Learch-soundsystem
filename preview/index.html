@@ -207,6 +207,8 @@ if ('serviceWorker' in navigator) {
       </span>
     </div>
     <div class="knobs-grid" id="knobs-lerch"></div>
+    <div class="mod-hdr" style="margin-top:6px"><span>EFFETTO 1F2 (Boost) · sullo strumento scelto</span><span id="fxInfo" style="font-size:0.56rem"></span></div>
+    <div class="knobs-grid" id="knobs-fx"></div>
   </div>
 
   <div class="module">
@@ -294,7 +296,7 @@ if ('serviceWorker' in navigator) {
   <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
   <div class="kbmap" id="kbMap"></div>
 </div>
-<script src="lich_engine.js?v=304"></script>
+<script src="lich_engine.js?v=305"></script>
 <script>
 let ctx, node, N = 1024;
 let bassOn = false;
@@ -354,7 +356,12 @@ const knobSpecs = [
   { id:'hgroove',grp:'rhythm',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'hcdec',  grp:'rhythm',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
   { id:'hodec',  grp:'rhythm',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
-  { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false }
+  { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false },
+  { id:'fxX',  grp:'fx', lbl:'1F2 DEPTH', sub:'0 = spento', min:0.0, max:10.0, val:0.0, dec:2, wasm:false },
+  { id:'fxA',  grp:'fx', lbl:'α', sub:'numeratore', min:0.25, max:3.0, val:1.0, dec:2, wasm:false },
+  { id:'fxB1', grp:'fx', lbl:'β1', sub:'α = β1: Bessel', min:0.6, max:4.0, val:1.5, dec:2, wasm:false },
+  { id:'fxB2', grp:'fx', lbl:'β2', sub:'ordine', min:0.6, max:4.0, val:2.0, dec:2, wasm:false },
+  { id:'fxK',  grp:'fx', lbl:'K', sub:'armonica a metà effetto', min:1.0, max:64.0, val:8.0, dec:1, wasm:false }
 ];
 
 const state = {}, knobEls = {};
@@ -561,6 +568,7 @@ function editRef() {
 // the table of the parameters p, computed in one of the four tables of the engine (kick and hats 0, pad 1, acid and bass 2, polylog 3) and sent to the slot dst of the worklet
 function computeSnd(kind, p) {
   const ws = [0, 1, 2, 3, 2, 0][kind];
+  if (window.fxApply) window.fxApply(kind);
   Module._compute_slot(ws, kind === 3 ? 1 : 0, p[0], p[1], p[2], p[3], p[4]);
   return ws;
 }
@@ -628,6 +636,7 @@ function showTarget() {
   const e = editRef();
   TKEYS.forEach((k, i) => { state[k] = e.params[i]; if (knobEls[k]) knobEls[k].refresh(); });
   showEnvelope();
+  if (window.fxShow) window.fxShow();
   document.getElementById('oscWho').textContent = 'editing ' + TNAME[targetSlot] + (e.c ? ' · clip ' + (e.c.s + 1) : '');
   if (Module._compute_slot) showScope(computeSnd(targetSlot, e.params));
 }
@@ -678,7 +687,7 @@ function updatePadWasm() {
 let lastMorph = 0.0;
 function onKnobChange(isWasm) {
   if (Math.abs(state.morph - lastMorph) > 1e-4) { lastMorph = state.morph; applyMorph(); isWasm = true; }
-  updateEnvelope(); updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
+  updateEnvelope(); if (window.fxKnobs) window.fxKnobs(); updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
   if (isWasm) scheduleWasm();
 }
 
@@ -776,7 +785,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=304');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=305');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
@@ -1130,5 +1139,6 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 </script>
 <script src="zeta_lab_ui.js?v=2"></script>
 <script src="sound_lab.js?v=1"></script>
+<script src="fx3d.js?v=1"></script>
 </body>
 </html>

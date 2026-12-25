@@ -450,6 +450,14 @@ class LichProcessor extends AudioWorkletProcessor {
     for (let j = 0; j < c.n; j++) if (c.step[j] === step && c.note[j] === midi) c.dur[j] = Math.max(1, Math.min(c.bars * 16, Math.round(this.stepPos - this.hOn[midi])));
     this.clipSend(i);
   }
+  // the frequency each track is playing, for the MUSIC 3D panel: kick, hats (mean of the six), bass, acid, pad, poly, keys
+  pitches() {
+    let bass = this.bassV[0], acid = null, keys = null;
+    for (const b of this.bassV) if (b.env > bass.env) bass = b;
+    for (const v of this.voices) { if (v.auto || v.acid) acid = v; else keys = v; }
+    const hats = Math.exp(this.hatFreqs.reduce((s, f) => s + Math.log(f), 0) / this.hatFreqs.length);
+    return [this.kickKbF > 0 ? this.kickKbF : this.smKSub, hats, bass.freq, acid ? acid.freq : 0, this.padCurFreqs[0], this.polyFreq || 0, keys ? keys.freq : 0];
+  }
   gainForFc(freq, fc) {
     const K = Math.min(fc, 0.49 * sampleRate) / Math.max(freq, 1.0), x = Math.min(1.0, Math.max(0.0, (K - 0.5) / 0.5));
     return x * x * (3.0 - 2.0 * x);
@@ -887,7 +895,7 @@ class LichProcessor extends AudioWorkletProcessor {
       outL[n] = sumL * lim;
       outR[n] = sumR * lim;
       this.pk[7] = Math.max(Math.abs(outL[n]), this.pk[7] * 0.9997);
-      if ((++this.mtN & 2047) === 0) this.port.postMessage({ type: 'meters', v: Array.from(this.pk) });
+      if ((++this.mtN & 2047) === 0) this.port.postMessage({ type: 'meters', v: Array.from(this.pk), hz: this.pitches() });
     }
     return true;
   }
