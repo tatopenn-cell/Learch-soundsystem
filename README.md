@@ -53,14 +53,14 @@ The four slots occupy distinct frequency bands and rhythmic spaces so they never
 * **One oscillator for six instruments:** choose kick, hats, pad, acid, polylog or bass above the knobs; each instrument and each clip keeps its own sound.
 * **Envelope and resonance per instrument:** ATTACK, DECAY, SUSTAIN, RELEASE and RESONANCE act on the chosen instrument. The curves are geometric, z^n with z = e^(-1/(tau fs)).
 * **SUSTAIN Φ:** a button (off at start) that makes the held level follow the terms of the instrument's series, |z|^k |a/(a+k)|^σ with k in beats.
-* **Every source is a Lerch or Hurwitz table:** the hats read the table of the Hurwitz zeta at six incommensurate pitches, with no noise generator.
+* **Every source is a Lerch or Hurwitz table:** the hats read a table of the periodic zeta function (the series on the unit circle) at six incommensurate pitches, with no noise generator.
 * **ZETA 3D LAB and SOUND view:** the function of the last instrument touched in 3D, interpolated at the Padua points, and the signal that every instrument is producing.
 
 ## 🧬 Mathematical Architecture (48 kHz AudioWorklet + WASM C++17)
 
 1. **Slot 0 · 909 Analog Kick & Metallic Hats**
    * **Kick:** Synthesized from $\text{Re}\,\Phi(0.35 e^{i\theta}, 3.4, 1)$ with exponential pitch sweep $f(t) = f_0 + \Delta f e^{-42t}$, $\tanh$ saturation drive, automatic sidechain ducking, and 4 instant macros (`SOFT 909`, `TEKNO PUNCH`, `HARD RAVE`, `SUB RUMBLE`).
-   * **Hats:** the table of the Hurwitz zeta read at six incommensurate pitches and shaped by a 2-pole high-pass filter, featuring independent `HAT CLOSED`, `HAT OPEN`, `HAT TONE` controls and 4 selectable grooves (`16th`, `Open Off-beat`, `Syncopated`, `Accent`).
+   * **Hats:** a table of the periodic zeta function (the series on the unit circle) read at six incommensurate pitches and shaped by a 2-pole high-pass filter, featuring independent `HAT CLOSED`, `HAT OPEN`, `HAT TONE` controls and 4 selectable grooves (`16th`, `Open Off-beat`, `Syncopated`, `Accent`).
 
 2. **Slot 1 · Polyphonic Pad ($\Phi$)**
    * Stereo detuned 3-voice chords with selectable harmonic engines ($\text{Dm9} \leftrightarrow \text{B}\flat$, Phrygian, $\arg(\Phi)$ Phase, Prime Sieve $p \in \mathbb{P}$) and metric swells (2 Bars, 1 Bar, 3/4 Polyrhythm, Drone).
