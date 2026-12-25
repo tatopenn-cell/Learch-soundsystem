@@ -250,5 +250,11 @@
   $('modeSong').onclick = () => mode(false);
   $('modeLab').onclick = () => mode(true);
   new ResizeObserver(() => draw()).observe(view);
-  window.zetaLab = { state: () => ({ win, opt, n: data && data.n, emax: data && data.emax, count: data && data.count, ms: data && data.ms, pin }), setWin, mode };
+  // the window around the point s of an instrument, with its z = r and a; before the module is loaded it is only remembered
+  function look(kind, r, ar, ai, sigma, t) {
+    opt.kind = kind; $('labKind').value = String(kind); par.r = Math.min(0.98, r); par.ar = ar; par.ai = ai;
+    win = [sigma - 1.5, sigma + 1.5, t - 8, t + 8]; pin = { s: sigma, t };
+    if (M) later();
+  }
+  window.zetaLab = { look, state: () => ({ win, opt, n: data && data.n, emax: data && data.emax, count: data && data.count, ms: data && data.ms, pin }), setWin, mode };
 })();

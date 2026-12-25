@@ -571,11 +571,15 @@ function showTarget() {
   if (Module._compute_slot) showScope(computeSnd(targetSlot, e.params));
 }
 function setTargetSlot(s) {
-  targetSlot = s;
+  targetSlot = s; window.lastInstr = TTRACK[s];
   [0, 1, 2, 3, 4, 5].forEach(id => { const b = document.getElementById('tgt' + id); if (b) b.classList.toggle('on', id === s); });
   showTarget();
 }
 window.refreshTarget = showTarget;
+// the instrument in use (a track of the session): the last one clicked or selected; its parameters are those of its clip when it has its own
+window.lastInstr = 3;
+window.instrParams = t => { const k = t === 6 ? 2 : TTRACK.indexOf(t), c = window.focusClip ? window.focusClip(t) : null; return { p: c && c.clip.snd ? c.clip.snd : SND[k], clip: c ? c.s + 1 : 0 }; };
+[['kickBtn', 0], ['hatsBtn', 1], ['bassBtn', 2], ['loopBtn', 3], ['padBtn', 4], ['polyBtn', 5]].forEach(([id, t]) => document.getElementById(id).addEventListener('click', () => { window.lastInstr = t; }));
 let choirKey = '';
 function runWasmLead() {
   if (!Module._compute_slot) return;
@@ -755,7 +759,7 @@ for (let o = 1; o <= 8; o++) { const s = document.createElement('span'); s.class
   kbMap.addEventListener('pointerdown', e => { drag = true; kbMap.setPointerCapture(e.pointerId); at(e); }); kbMap.addEventListener('pointermove', e => { if (drag) at(e); }); kbMap.addEventListener('pointerup', () => { drag = false; }); }
 kbWin.addEventListener('wheel', e => { e.preventDefault(); kbMove(kbStart + 2 * Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
 kbShow();
-function toggleKbT(b) { const n = kbT ^ b; if (!n) return; kbT = n; for (const k of [1, 2, 4, 8, 16]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); sendParamsToWorklet(); }
+function toggleKbT(b) { const n = kbT ^ b; if (!n) return; kbT = n; if (n & b) window.lastInstr = { 1: 6, 2: 4, 4: 5, 8: 0, 16: 2 }[b]; for (const k of [1, 2, 4, 8, 16]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); sendParamsToWorklet(); }
 function setKbOct(d) { kbMove(kbStart + 7 * d); }
 function noteOn(m, vel) { if (sent[m] !== undefined) return; sent[m] = m; document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m, vel}); if (window.songRecOn) songRecOn(m); }
 function noteOff(m) { if (sent[m] === undefined) return; delete sent[m]; document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); if (window.songRecOff) songRecOff(m); }
@@ -912,7 +916,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   function sendFocus() { post({ type: 'focus', f: last.map((s, t) => s >= 0 && clips[t][s] && clips[t][s].snd ? slotOf(t, s) : -1) }); }
   window.focusClip = t => { const s = last[t]; return s >= 0 && clips[t][s] ? { t, s, clip: clips[t][s], slot: slotOf(t, s) } : null; };
   window.clipSoundChanged = (t, s) => { save(); sendClip(t, s); paint(t, s); };
-  function select(t, s) { sel = { t, s }; last[t] = s; base = null; sendFocus(); window.refreshTarget(); }
+  function select(t, s) { sel = { t, s }; last[t] = s; base = null; window.lastInstr = t; sendFocus(); window.refreshTarget(); }
   function ensureClip(t, s) { if (!clips[t][s]) { clips[t][s] = { bars: len, auto: false, notes: [] }; save(); sendClip(t, s); } return clips[t][s]; }
   // power on and transport running, so that a launch is heard
   async function ready() {
@@ -925,7 +929,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
     list.forEach(([t, s, on]) => { queued[t * 8 + s] = on ? 1 : 0; }); paintAll();
   }
   async function armClip(t, s) {
-    ensureClip(t, s); arm = { t, s }; last[t] = s; sendFocus(); window.refreshTarget(); paintAll();
+    ensureClip(t, s); arm = { t, s }; last[t] = s; window.lastInstr = t; sendFocus(); window.refreshTarget(); paintAll();
     await ready();
     post({ type: 'arm', t, s }); if (!P(t, s)) queued[t * 8 + s] = 1; paintAll();
   }
@@ -939,7 +943,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
       for (let t = 0; t < 7; t++) {
         const c = document.createElement('div'); c.className = 'sx-cell'; c.id = 'clip' + t + '_' + s;
         c.innerHTML = '<button class="go">▶</button><span class="inf"></span><canvas></canvas>';
-        c.querySelector('.go').onclick = e => { e.stopPropagation(); e.target.blur(); launch([[t, s, !want(t, s)]]); };
+        c.querySelector('.go').onclick = e => { e.stopPropagation(); e.target.blur(); window.lastInstr = t; launch([[t, s, !want(t, s)]]); };
         c.onclick = () => { select(t, s); if (arm) armClip(t, s); else paintAll(); };
         grid.appendChild(c); cells[t][s] = c;
       }
@@ -1062,6 +1066,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
   window.songApi = { clips: () => clips, state: () => ({ on: onC.map((v, i) => v ? i : -1).filter(i => i >= 0), queued, arm, sel }) };
 })();
 </script>
-<script src="zeta_lab_ui.js?v=1"></script>
+<script src="zeta_lab_ui.js?v=2"></script>
+<script src="sound_lab.js?v=1"></script>
 </body>
 </html>

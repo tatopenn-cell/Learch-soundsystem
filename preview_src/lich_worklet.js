@@ -83,6 +83,8 @@ class LichProcessor extends AudioWorkletProcessor {
     // song: an arrangement of 4 to 128 bars. songLayers[bar] has the bits kick 1, hats 2, bass 4, acid 8, pad 16; songFilt[bar] is a cutoff level 0..3; songKeys maps bar * 16 + step to [midi, length in steps]
     // mixer: gains of 8 channels (0 kick, 1 hats, 2 bass, 3 acid, 4 pad, 5 polylog, 6 keys, 7 master) set by the page, smoothed here; pk are the peaks that the page shows
     this.mxT = new Float64Array(8).fill(1.0); this.mx = new Float64Array(8).fill(1.0); this.pk = new Float64Array(8); this.mtN = 0;
+    // the last 2048 samples of every instrument, sent to the SOUND view of the lab while it is on screen
+    this.scopeOn = false; this.scopeW = 0; this.scope = Array.from({ length: 7 }, () => new Float32Array(2048));
     this.songOn = false; this.songBars = 16; this.songLayers = new Uint8Array(128); this.songFilt = new Uint8Array(128); this.songHarm = new Int8Array(128).fill(-1); this.songPat = new Int8Array(128).fill(-1); this.songKeys = new Map(); this.songBar = 0; this.keyOffs = []; this.songCut = [900.0, 2200.0, 5500.0, 14000.0];
     this.delLen = 15360; this.delL = new Float32Array(this.delLen); this.delR = new Float32Array(this.delLen);
     this.delIdx = 0; this.echoAmt = 0.28;
@@ -144,6 +146,8 @@ class LichProcessor extends AudioWorkletProcessor {
         const i = m.t * 8 + m.s;
         this.clipLoad(i, m.clip);
         if (this.cOn[i] || this.cQ[i] >= 0) { if (!m.clip) this.clipSet(i, false, 0); else if (this.cOn[i]) this.clipLayer(m.t); this.clipPost(); }
+      } else if (m.type === 'scope') {
+        this.scopeOn = !!m.on; this.scopeW = 0;
       } else if (m.type === 'focus') {
         this.focus.set(m.f);
       } else if (m.type === 'launch') {
@@ -761,7 +765,7 @@ class LichProcessor extends AudioWorkletProcessor {
         padR = Math.tanh(padR * norm * 0.85) * 1.15 * padGk;
       }
 
-      let leadL = 0.0, leadR = 0.0, lA = 0.0, lK = 0.0;
+      let leadL = 0.0, leadR = 0.0, lA = 0.0, lK = 0.0, sA = 0.0, sK = 0.0;
       let activeWeight = 0.0;
       for (let i = this.voices.length - 1; i >= 0; i--) {
         const v = this.voices[i];
@@ -774,7 +778,7 @@ class LichProcessor extends AudioWorkletProcessor {
         const mv = (v.auto || v.acid ? this.mx[3] : this.mx[6]) * v.env * ag;
         const vs = this.currL[v.slot] ? v.slot : 2, sl = this.vrs(vs, false, v.phase, v) * mv;
         leadL += sl; leadR += this.vrs(vs, true, v.phase, v) * mv;
-        if (v.auto || v.acid) lA += Math.abs(sl); else lK += Math.abs(sl);
+        if (v.auto || v.acid) { lA += Math.abs(sl); sA += sl; } else { lK += Math.abs(sl); sK += sl; }
         this.adv(v);
         { const q3 = v.phase + (v.freq * (1.0 + 0.025 * modPitch)) / sampleRate; v.phase = q3 >= 1.0 ? q3 - 1.0 : q3; }
       }
@@ -808,7 +812,13 @@ class LichProcessor extends AudioWorkletProcessor {
       padL *= this.mx[4]; padR *= this.mx[4]; polyL *= this.mx[5]; polyR *= this.mx[5]; bassL *= this.mx[2]; bassR *= this.mx[2];
       { const pk = this.pk, pd = 0.9997, lg = this.smGain * sidechain * polyNorm;
         pk[0] = Math.max(Math.abs(kickSig) * this.mx[0], pk[0] * pd); pk[1] = Math.max(Math.abs(hatSig) * this.mx[1], pk[1] * pd); pk[2] = Math.max(Math.abs(bassL), pk[2] * pd);
-        pk[3] = Math.max(lA * lg, pk[3] * pd); pk[4] = Math.max(Math.abs(padL), pk[4] * pd); pk[5] = Math.max(Math.abs(polyL), pk[5] * pd); pk[6] = Math.max(lK * lg, pk[6] * pd); }
+        pk[3] = Math.max(lA * lg, pk[3] * pd); pk[4] = Math.max(Math.abs(padL), pk[4] * pd); pk[5] = Math.max(Math.abs(polyL), pk[5] * pd); pk[6] = Math.max(lK * lg, pk[6] * pd);
+        if (this.scopeOn) {
+          const w = this.scopeW, c = this.scope;
+          c[0][w] = kickSig * this.mx[0]; c[1][w] = hatSig * this.mx[1]; c[2][w] = bassL; c[3][w] = sA * lg; c[4][w] = padL; c[5][w] = polyL; c[6][w] = sK * lg;
+          this.scopeW = (w + 1) & 2047;
+          if (this.scopeW === 0) this.port.postMessage({ type: 'scope', hz: sampleRate, x: c.map(a => a.slice()) });
+        } }
       const dL = this.delL[this.delIdx], dR = this.delR[this.delIdx];
       this.delL[this.delIdx] = (leadL * 0.4 + polyL + padL * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dR * 0.44;
       this.delR[this.delIdx] = (leadR * 0.4 + polyR + padR * 0.3) * Math.max(0, Math.min(0.75, this.smEcho + 0.3 * modEcho)) + dL * 0.44;
