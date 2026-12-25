@@ -200,6 +200,7 @@ if ('serviceWorker' in navigator) {
   <button id="tgt2" class="hw on" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(2)">ACID 303</button>
   <button id="tgt3" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(3)">POLYLOG Li</button>
   <button id="tgt4" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(4)">BASS</button>
+  <button id="phiBtn" class="hw" style="padding:2px 6px;font-size:0.62rem" title="il sustain segue i termini di Φ dello strumento" onclick="togglePhiSustain()">SUSTAIN Φ</button>
   <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.975,1.20,7.0,1.6,0.8)">ACID 303</button>
@@ -293,7 +294,7 @@ if ('serviceWorker' in navigator) {
   <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
   <div class="kbmap" id="kbMap"></div>
 </div>
-<script src="lich_engine.js?v=300"></script>
+<script src="lich_engine.js?v=304"></script>
 <script>
 let ctx, node, N = 1024;
 let bassOn = false;
@@ -308,6 +309,11 @@ const knobSpecs = [
   { id:'si',     grp:'lerch', lbl:'IM(s) τ',    sub:'Fase (a+k)^-iτ', min:-40.0, max:40.0, val:4.50, dec:2, wasm:true },
   { id:'ar',     grp:'lerch', lbl:'RE(a)',      sub:'Shift Reale', min:0.20, max:5.00, val:1.40, dec:2, wasm:true },
   { id:'ai',     grp:'lerch', lbl:'IM(a)',      sub:'Shift Immag.', min:-2.00, max:2.00, val:0.40, dec:2, wasm:true },
+  { id:'eatk',   grp:'lerch', lbl:'ATTACK',     sub:'dello strumento scelto, τ', min:0.0, max:1.0, val:0.025, dec:3, wasm:false, fmt: v => (1000 * v).toFixed(0) + ' ms' },
+  { id:'edec',   grp:'lerch', lbl:'DECAY',      sub:'dello strumento scelto, τ', min:0.01, max:1.5, val:0.18, dec:3, wasm:false, fmt: v => (1000 * v).toFixed(0) + ' ms' },
+  { id:'esus',   grp:'lerch', lbl:'SUSTAIN',    sub:'livello tenuto', min:0.0, max:1.0, val:1.0, dec:2, wasm:false },
+  { id:'erel',   grp:'lerch', lbl:'RELEASE',    sub:'coda dopo la nota, τ', min:0.01, max:1.5, val:0.18, dec:3, wasm:false, fmt: v => (1000 * v).toFixed(0) + ' ms' },
+  { id:'eres',   grp:'lerch', lbl:'RESONANCE',  sub:'picco al taglio, per strumento', min:0.0, max:2.0, val:1.0, dec:2, wasm:false },
   { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:20, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
   { id:'egamt',  grp:'lerch', lbl:'EG CUTOFF',   sub:'apertura per nota (ottave)', min:0.0, max:6.0, val:0.0, dec:1, wasm:false, fmt: v => v.toFixed(1) + ' oct' },
   { id:'egdec',  grp:'lerch', lbl:'EG DECAY',    sub:'chiusura del cutoff', min:0.03, max:2.0, val:0.25, dec:2, wasm:false, fmt: v => v.toFixed(2) + ' s' },
@@ -355,7 +361,8 @@ const state = {}, knobEls = {};
 knobSpecs.forEach(k => {
   state[k.id] = k.val;
   const host = document.getElementById('knobs-' + k.grp);
-  if (!host) return;
+  // these are driven by the envelope knobs of the oscillator, for the instrument chosen there
+  if (!host || ['att', 'rel', 'kdec', 'hcdec', 'polyDec'].includes(k.id)) return;
   const wrap = document.createElement('div'); wrap.className = 'knob-wrap';
   const dial = document.createElement('div'); dial.className = 'knob';
   const lbl = document.createElement('div'); lbl.className = 'k-lbl'; lbl.textContent = k.lbl;
@@ -538,6 +545,7 @@ function sendParamsToWorklet() {
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
   node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
+  sendEnvelopes();
 }
 
 let targetSlot = 2;
@@ -564,9 +572,62 @@ function pushSound(kind, p, dst, from) {
 }
 window.pushClipSound = (track, p, slot) => { const kind = TTRACK.indexOf(track); if (kind >= 0) pushSound(kind, p, slot, TDEST[kind]); };
 function showScope(ws) { drawScope(new Float32Array(Module.HEAPF32.buffer, Module._get_slot_L_ptr(ws), N), new Float32Array(Module.HEAPF32.buffer, Module._get_slot_R_ptr(ws), N)); }
+// envelope and resonance of the instrument chosen in the oscillator: 0 kick, 1 pad, 2 acid, 3 polylog, 4 bass, 5 hats. Times are time constants in
+// seconds. Where an instrument already had a parameter the knob drives it; the others are kept here, null = the built-in value
+const ENV = ['eatk', 'edec', 'esus', 'erel', 'eres'];
+const OWN = { eatk: [null, null, null, null, null, null], edec: [null, null, null, null, null, null], esus: [null, null, null, null, null, null], erel: [null, null, null, null, null, null], eres: [null, null, null, null, null, null] };
+const BUILT = { eatk: [0, 0.017, 0, 0, 0.0007, 0], edec: [0, 0.18, 0.18, 0, 0.075, 0], esus: [0, 1, 1, 0, 0, 0], erel: [0.05, 0.017, 0, 0.06, 0.03, 0.03] };
+const sr = () => (window.audioRate || 48000);
+const MAPPED = {
+  edec: { 0: [() => 1 / state.kdec, v => { state.kdec = 1 / v; }], 3: [() => -1 / (sr() * Math.log(state.polyDec)), v => { state.polyDec = Math.exp(-1 / (sr() * v)); }], 5: [() => state.hcdec, v => { state.hcdec = v; }] },
+  eatk: { 2: [() => state.att, v => { state.att = v; }] },
+  erel: { 2: [() => state.rel, v => { state.rel = v; }] },
+};
+function envGet(f, k) {
+  if (MAPPED[f] && MAPPED[f][k]) return MAPPED[f][k][0]();
+  if (OWN[f][k] !== null) return OWN[f][k];
+  return f === 'eres' ? state.reso : BUILT[f][k];
+}
+let shownEnv = ENV.map(f => null);
+function showEnvelope() {
+  shownEnv = ENV.map(f => envGet(f, targetSlot));
+  ENV.forEach((f, i) => { state[f] = shownEnv[i]; if (knobEls[f]) knobEls[f].refresh(); });
+}
+function updateEnvelope() {
+  ENV.forEach((f, i) => {
+    if (shownEnv[i] !== null && state[f] !== shownEnv[i]) {
+      const m = MAPPED[f] && MAPPED[f][targetSlot];
+      if (m) { m[1](state[f]); ['att', 'rel', 'kdec', 'polyDec', 'hcdec'].forEach(k => { if (knobEls[k]) knobEls[k].refresh(); }); }
+      else OWN[f][targetSlot] = state[f];
+      // the bass plays the table of the acid until it has one of its own: give it one, so that its resonance can differ
+      if (f === 'eres' && targetSlot === 4) pushSound(4, editRef().params, TDEST[4]);
+    }
+    if (f === 'eres' && OWN.eres[targetSlot] === null) { state.eres = state.reso; if (knobEls.eres) knobEls.eres.refresh(); }
+    shownEnv[i] = state[f];
+  });
+}
+let phiOn = false;
+function togglePhiSustain() { phiOn = !phiOn; document.getElementById('phiBtn').classList.toggle('on', phiOn); sendEnvelopes(); }
+// [|z|, sigma, tau, Re a, Im a] of every instrument, the ones of its clip when the clip has its own sound
+function phiParams() {
+  const of = k => { const c = window.focusClip ? window.focusClip(TTRACK[k]) : null; return c && c.clip.snd ? c.clip.snd : SND[k]; };
+  return { kick: of(0), pad: of(1), acid: of(2), poly: of(3), bass: of(4), hats: of(5) };
+}
+function sendEnvelopes() {
+  if (!node) return;
+  const own = (f, k, d) => (OWN[f][k] === null ? d : OWN[f][k]), reso = {};
+  TDEST.forEach((dst, k) => { if (OWN.eres[k] !== null) reso[dst] = OWN.eres[k]; });
+  node.port.postMessage({ type: 'envelopes',
+    atk: { kick: own('eatk', 0, 0), pad: own('eatk', 1, 0), poly: own('eatk', 3, 0), bass: own('eatk', 4, 0), hats: own('eatk', 5, 0) },
+    padRel: own('erel', 1, 0), bassDec: own('edec', 4, 0.075),
+    sus: { kick: own('esus', 0, 0), pad: own('esus', 1, 1), acid: own('esus', 2, 1), poly: own('esus', 3, 0), bass: own('esus', 4, 0), hats: own('esus', 5, 0) },
+    rel: { kick: own('erel', 0, 0.05), poly: own('erel', 3, 0.06), bass: own('erel', 4, 0.03), hats: own('erel', 5, 0.03) },
+    dec: { acid: own('edec', 2, 0.18), pad: own('edec', 1, 0.18) }, reso, phiOn, phi: phiParams() });
+}
 function showTarget() {
   const e = editRef();
   TKEYS.forEach((k, i) => { state[k] = e.params[i]; if (knobEls[k]) knobEls[k].refresh(); });
+  showEnvelope();
   document.getElementById('oscWho').textContent = 'editing ' + TNAME[targetSlot] + (e.c ? ' · clip ' + (e.c.s + 1) : '');
   if (Module._compute_slot) showScope(computeSnd(targetSlot, e.params));
 }
@@ -595,6 +656,7 @@ function runWasmLead() {
   if (sameSnd(p, e.params)) { showScope(computeSnd(targetSlot, p)); return; }
   if (e.c) { e.c.clip.snd = p; pushSound(targetSlot, p, e.c.slot, TDEST[targetSlot]); window.clipSoundChanged(e.c.t, e.c.s); }
   else { SND[targetSlot] = p; pushSound(targetSlot, p, TDEST[targetSlot]); }
+  sendEnvelopes();
 }
 
 function scheduleWasm() {
@@ -616,7 +678,7 @@ function updatePadWasm() {
 let lastMorph = 0.0;
 function onKnobChange(isWasm) {
   if (Math.abs(state.morph - lastMorph) > 1e-4) { lastMorph = state.morph; applyMorph(); isWasm = true; }
-  updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
+  updateEnvelope(); updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
   if (isWasm) scheduleWasm();
 }
 
@@ -714,7 +776,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=300');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=304');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
