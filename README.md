@@ -47,11 +47,20 @@ The four slots occupy distinct frequency bands and rhythmic spaces so they never
 * **Slot 1 (Pad $\Phi$):** Uses two slightly detuned oscillators (`0.9975` and `1.0025`) with cross-coupled L/R channels and slow metric swells.
 * **Slot 2 & Slot 3 (Lead/Acid + Crystals $\text{Li}_{s}$):** The upper-mid register of the Lead and the crystalline bells of the Polylogarithm (enriched by the stereo ping-pong dub delay) weave together without masking each other, while the final `Math.tanh` stage on the master output acts as a **warm analog limiter** that prevents any digital clipping.
 
+## What is new in 1.4
+
+* **Session pad:** a drawer with 7 tracks by 8 scenes; clips of 1 to 8 bars with recording, overdub and a piano roll. Clips play together.
+* **One oscillator for six instruments:** choose kick, hats, pad, acid, polylog or bass above the knobs; each instrument and each clip keeps its own sound.
+* **Envelope and resonance per instrument:** ATTACK, DECAY, SUSTAIN, RELEASE and RESONANCE act on the chosen instrument. The curves are geometric, z^n with z = e^(-1/(tau fs)).
+* **SUSTAIN Φ:** a button (off at start) that makes the held level follow the terms of the instrument's series, |z|^k |a/(a+k)|^σ with k in beats.
+* **Every source is a Lerch or Hurwitz table:** the hats read the table of the Hurwitz zeta at six incommensurate pitches, with no noise generator.
+* **ZETA 3D LAB and SOUND view:** the function of the last instrument touched in 3D, interpolated at the Padua points, and the signal that every instrument is producing.
+
 ## 🧬 Mathematical Architecture (48 kHz AudioWorklet + WASM C++17)
 
 1. **Slot 0 · 909 Analog Kick & Metallic Hats**
    * **Kick:** Synthesized from $\text{Re}\,\Phi(0.35 e^{i\theta}, 3.4, 1)$ with exponential pitch sweep $f(t) = f_0 + \Delta f e^{-42t}$, $\tanh$ saturation drive, automatic sidechain ducking, and 4 instant macros (`SOFT 909`, `TEKNO PUNCH`, `HARD RAVE`, `SUB RUMBLE`).
-   * **Hats:** 6 inharmonic square-wave oscillators blended with white noise and shaped by a 2-pole high-pass filter, featuring independent `HAT CLOSED`, `HAT OPEN`, `HAT TONE` controls and 4 selectable grooves (`16th`, `Open Off-beat`, `Syncopated`, `Accent`).
+   * **Hats:** the table of the Hurwitz zeta read at six incommensurate pitches and shaped by a 2-pole high-pass filter, featuring independent `HAT CLOSED`, `HAT OPEN`, `HAT TONE` controls and 4 selectable grooves (`16th`, `Open Off-beat`, `Syncopated`, `Accent`).
 
 2. **Slot 1 · Polyphonic Pad ($\Phi$)**
    * Stereo detuned 3-voice chords with selectable harmonic engines ($\text{Dm9} \leftrightarrow \text{B}\flat$, Phrygian, $\arg(\Phi)$ Phase, Prime Sieve $p \in \mathbb{P}$) and metric swells (2 Bars, 1 Bar, 3/4 Polyrhythm, Drone).
@@ -75,5 +84,5 @@ em++ -O3 -std=c++17 src/lich_wasm.cpp -I src -s WASM=1 \
   -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' -s ALLOW_MEMORY_GROWTH=1 -o lich_engine.js
 ```
 
-Only the C++17 standard library and Emscripten are needed (no Boost). The workflow `.github/workflows/build_wasm.yml` builds the same into `preview/` (open `/preview/` on the site to listen to a new engine before it replaces the root files). The std-only test of the engine is `tests/engine_test.cpp` (workflow `engine_test.yml`): `g++ -std=c++17 -O2 -I src -I vst3/src tests/engine_test.cpp -o engine_test && ./engine_test`.
+The engine needs only the C++17 standard library and Emscripten (no Boost). The ZETA 3D LAB (`src/zeta_lab.cpp`) also needs the headers of Boost.Math for the Padua interpolant. The workflow `.github/workflows/build_wasm.yml` builds the same into `preview/` (open `/preview/` on the site to listen to a new engine before it replaces the root files). The std-only test of the engine is `tests/engine_test.cpp` (workflow `engine_test.yml`): `g++ -std=c++17 -O2 -I src -I vst3/src tests/engine_test.cpp -o engine_test && ./engine_test`.
 
