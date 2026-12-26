@@ -203,10 +203,15 @@ if ('serviceWorker' in navigator) {
   <button id="phiBtn" class="hw" style="padding:2px 6px;font-size:0.62rem" title="il sustain segue i termini di Φ dello strumento" onclick="togglePhiSustain()">SUSTAIN Φ</button>
   <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.975,1.20,7.0,1.6,0.8)">ACID 303</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('saw')">303 SAW</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('squelch')">SQUELCH</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('rubber')">RUBBER</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('scream')">SCREAM</button>
       </span>
     </div>
     <div class="knobs-grid" id="knobs-lerch"></div>
+    <div class="mod-hdr" style="margin-top:6px"><span>EFFETTO · <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="0" onclick="fxType(0)">1F2 Boost</button> <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="1" onclick="fxType(1)">2F1 Ariadne</button></span><span id="fxInfo" style="font-size:0.56rem;text-transform:none"></span></div>
+    <div class="knobs-grid" id="knobs-fx"></div>
   </div>
 
   <div class="module">
@@ -294,7 +299,7 @@ if ('serviceWorker' in navigator) {
   <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
   <div class="kbmap" id="kbMap"></div>
 </div>
-<script src="lich_engine.js?v=304"></script>
+<script src="lich_engine.js?v=305"></script>
 <script>
 let ctx, node, N = 1024;
 let bassOn = false;
@@ -315,7 +320,7 @@ const knobSpecs = [
   { id:'erel',   grp:'lerch', lbl:'RELEASE',    sub:'coda dopo la nota, τ', min:0.01, max:1.5, val:0.18, dec:3, wasm:false, fmt: v => (1000 * v).toFixed(0) + ' ms' },
   { id:'eres',   grp:'lerch', lbl:'RESONANCE',  sub:'picco al taglio, per strumento', min:0.0, max:2.0, val:1.0, dec:2, wasm:false },
   { id:'cutoff', grp:'lerch', lbl:'CUTOFF Φ_K',  sub:'troncamento: k·f₀ ≤ fc', min:20, max:16000, val:14000, dec:0, wasm:false, fmt: v => v.toFixed(0) + ' Hz' },
-  { id:'egamt',  grp:'lerch', lbl:'EG CUTOFF',   sub:'apertura per nota (ottave)', min:0.0, max:6.0, val:0.0, dec:1, wasm:false, fmt: v => v.toFixed(1) + ' oct' },
+  { id:'egamt',  grp:'lerch', lbl:'EG CUTOFF',   sub:'ottave chiuse dopo l’attacco', min:0.0, max:6.0, val:0.0, dec:1, wasm:false, fmt: v => v.toFixed(1) + ' oct' },
   { id:'egdec',  grp:'lerch', lbl:'EG DECAY',    sub:'chiusura del cutoff', min:0.03, max:2.0, val:0.25, dec:2, wasm:false, fmt: v => v.toFixed(2) + ' s' },
   { id:'reso',   grp:'lerch', lbl:'GIBBS',      sub:'0 Fejér · 1 somma parziale · 2 picco', min:0.0, max:2.0, val:1.0, dec:2, wasm:false },
   { id:'zspan',  grp:'lerch', lbl:'ZETA Δτ',    sub:'Zoom Linea ζ', min:0.40, max:28.0, val:14.0, dec:2, wasm:true },
@@ -354,7 +359,18 @@ const knobSpecs = [
   { id:'hgroove',grp:'rhythm',   lbl:'HAT GROOVE', sub:'0:16th 1:Open 2:Sync 3:Off', min:0, max:3, val:0, dec:0, wasm:false },
   { id:'hcdec',  grp:'rhythm',   lbl:'HAT CLOSED', sub:'Decay 16esimi', min:0.012, max:0.09, val:0.026, dec:3, wasm:false },
   { id:'hodec',  grp:'rhythm',   lbl:'HAT OPEN',   sub:'Decay Levare', min:0.08, max:0.55, val:0.22, dec:2, wasm:false },
-  { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false }
+  { id:'htone',  grp:'rhythm',   lbl:'HAT TONE',   sub:'Brillantezza HPF', min:0.78, max:0.95, val:0.89, dec:2, wasm:false },
+  { id:'fxX',  grp:'fx', lbl:'DEPTH', sub:'0 = spento', min:0.0, max:10.0, val:0.0, dec:2, wasm:false },
+  { id:'fxA',  grp:'fx', lbl:'α', sub:'numeratore', min:0.25, max:3.0, val:1.0, dec:2, wasm:false },
+  { id:'fxB1', grp:'fx', lbl:'β1', sub:'α = β1: Bessel', min:0.6, max:4.0, val:1.5, dec:2, wasm:false },
+  { id:'fxB2', grp:'fx', lbl:'β2', sub:'ordine', min:0.6, max:4.0, val:2.0, dec:2, wasm:false },
+  { id:'fxK',  grp:'fx', lbl:'K', sub:'armonica a piena profondità', min:1.0, max:64.0, val:4.0, dec:1, wasm:false },
+  { id:'fxGa', grp:'fx', lbl:'a', sub:'negativo: oscilla', min:-30.0, max:30.0, val:6.0, dec:1, wasm:false },
+  { id:'fxGb', grp:'fx', lbl:'b', sub:'negativo: oscilla', min:-30.0, max:30.0, val:1.0, dec:1, wasm:false },
+  { id:'fxGc', grp:'fx', lbl:'c', sub:'ordine', min:0.5, max:30.0, val:1.0, dec:1, wasm:false },
+  { id:'fxDt', grp:'fx', lbl:'ECHO TIME', sub:'ms tra le ripetizioni', min:20, max:1500, val:375, dec:0, wasm:false },
+  { id:'fxFb', grp:'fx', lbl:'FEEDBACK', sub:'0 = senza eco', min:0.0, max:0.9, val:0.0, dec:2, wasm:false },
+  { id:'fxHp', grp:'fx', lbl:'ECHO HI-PASS', sub:'Hz: toglie bassi all’eco', min:20, max:4000, val:20, dec:0, wasm:false }
 ];
 
 const state = {}, knobEls = {};
@@ -543,12 +559,12 @@ function sendParamsToWorklet() {
   if (window.songSend && !window.songSent) { window.songSent = true; songSend(); if (window.songMixSend) songMixSend(); }
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
-  node.port.postMessage({ type: 'layers', padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
+  node.port.postMessage({ type: 'layers', echoes: window.instrEcho, padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
   sendEnvelopes();
 }
 
-let targetSlot = 2;
+let targetSlot = 2, kbT = 1;   // kbT: what the keys play, lead 1, pad 2, polylog 4, kick 8, bass 16, hats 32
 // targets of the oscillator: 0 kick, 1 pad, 2 acid, 3 polylog, 4 bass, 5 hats (Hurwitz zeta, z = 1). Each keeps its own [|z|, sigma, tau, Re a, Im a]:
 // choosing one only shows them, the sound changes when a knob is moved. When a clip of that instrument was the last clicked, the knobs act on the sound of that clip.
 const TKEYS = ['r', 'sr', 'si', 'ar', 'ai'], TTRACK = [0, 4, 3, 5, 2, 1], TNAME = ['KICK', 'PAD', 'ACID', 'POLY', 'BASS', 'HATS'], TDEST = [0, 1, 2, 3, 4, 61];
@@ -561,6 +577,7 @@ function editRef() {
 // the table of the parameters p, computed in one of the four tables of the engine (kick and hats 0, pad 1, acid and bass 2, polylog 3) and sent to the slot dst of the worklet
 function computeSnd(kind, p) {
   const ws = [0, 1, 2, 3, 2, 0][kind];
+  if (window.fxApply) window.fxApply(kind);
   Module._compute_slot(ws, kind === 3 ? 1 : 0, p[0], p[1], p[2], p[3], p[4]);
   return ws;
 }
@@ -628,11 +645,14 @@ function showTarget() {
   const e = editRef();
   TKEYS.forEach((k, i) => { state[k] = e.params[i]; if (knobEls[k]) knobEls[k].refresh(); });
   showEnvelope();
+  if (window.fxShow) window.fxShow();
   document.getElementById('oscWho').textContent = 'editing ' + TNAME[targetSlot] + (e.c ? ' · clip ' + (e.c.s + 1) : '');
   if (Module._compute_slot) showScope(computeSnd(targetSlot, e.params));
 }
 function setTargetSlot(s) {
   targetSlot = s; window.lastInstr = TTRACK[s];
+  // the keys play the instrument chosen in the oscillator; the buttons under the keyboard can still change it
+  kbT = [8, 2, 1, 4, 16, 32][s]; showKbT(); if (node) sendParamsToWorklet();
   [0, 1, 2, 3, 4, 5].forEach(id => { const b = document.getElementById('tgt' + id); if (b) b.classList.toggle('on', id === s); });
   showTarget();
 }
@@ -678,10 +698,24 @@ function updatePadWasm() {
 let lastMorph = 0.0;
 function onKnobChange(isWasm) {
   if (Math.abs(state.morph - lastMorph) > 1e-4) { lastMorph = state.morph; applyMorph(); isWasm = true; }
-  updateEnvelope(); updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
+  updateEnvelope(); if (window.fxKnobs) window.fxKnobs(); updateFormulaBox(); updatePadWasm(); sendParamsToWorklet(); sendMatrix();
   if (isWasm) scheduleWasm();
 }
 
+// acid presets in the manner of the TB-303: a sawtooth (harmonic k close to 1/k: Phi with s near 1, a = 1), a resonant cut that every note
+// opens and closes with a single decay, short amplitude. They set the ACID oscillator and the filter knobs.
+const ACID = {
+  saw:     { r: 0.985, sr: 1.0,  cutoff: 3000, egamt: 3.0, egdec: 0.25, eres: 1.6, edec: 0.30, esus: 0.6 },
+  squelch: { r: 0.985, sr: 1.0,  cutoff: 2500, egamt: 4.0, egdec: 0.15, eres: 2.0, edec: 0.20, esus: 0.4 },
+  rubber:  { r: 0.980, sr: 1.3,  cutoff: 1200, egamt: 2.0, egdec: 0.35, eres: 1.4, edec: 0.40, esus: 0.8 },
+  scream:  { r: 0.985, sr: 0.8,  cutoff: 6000, egamt: 3.0, egdec: 0.60, eres: 2.0, edec: 0.60, esus: 0.8 },
+};
+function acidPreset(name) {
+  setTargetSlot(2);
+  Object.assign(state, { si: 0, ar: 1, ai: 0, eatk: 0.003, erel: 0.02 }, ACID[name]);
+  ['r', 'sr', 'si', 'ar', 'ai', 'eatk', 'edec', 'esus', 'erel', 'eres', 'cutoff', 'egamt', 'egdec'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); });
+  onKnobChange(true);
+}
 function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai }); ['r','sr','si','ar','ai'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(true); }
 function setKickPreset(ksub, kpunch, kdec, kdrv, katt, bpm, kharm) { const o = { ksub, kpunch, kdec, kdrv, kharm: kharm === undefined ? 64 : kharm }; if (katt !== undefined) o.katt = katt; if (bpm !== undefined) o.bpm = bpm; Object.assign(state, o); Object.keys(o).forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
 function syncRhythmButtons() {
@@ -776,7 +810,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=304');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=312');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
@@ -803,7 +837,7 @@ for (let m = KLO; m <= KHI; m++) {
   d.addEventListener('touchcancel', () => noteOff(m));
   kb.appendChild(d);
 }
-let kbT = 1, kbStart = wIdx(48);
+let kbStart = wIdx(48);
 const sent = {}, heldK = {};
 const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 function kbBase() { let m = whiteMidi[kbStart]; while (m % 12 !== 0) m++; return m + 12; }   // the computer keys A..K play the octave after the first C in view
@@ -821,9 +855,31 @@ for (let o = 1; o <= 8; o++) { const s = document.createElement('span'); s.class
   kbMap.addEventListener('pointerdown', e => { drag = true; kbMap.setPointerCapture(e.pointerId); at(e); }); kbMap.addEventListener('pointermove', e => { if (drag) at(e); }); kbMap.addEventListener('pointerup', () => { drag = false; }); }
 kbWin.addEventListener('wheel', e => { e.preventDefault(); kbMove(kbStart + 2 * Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
 kbShow();
-function toggleKbT(b) { const n = kbT ^ b; if (!n) return; kbT = n; if (n & b) window.lastInstr = { 1: 6, 2: 4, 4: 5, 8: 0, 16: 2 }[b]; for (const k of [1, 2, 4, 8, 16]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); sendParamsToWorklet(); }
+function showKbT() { for (const k of [1, 2, 4, 8, 16]) document.getElementById('kbT' + k).classList.toggle('on', !!(kbT & k)); }
+function toggleKbT(b) { const n = (kbT & 31) ^ b; if (!n) return; kbT = n; if (n & b) window.lastInstr = { 1: 6, 2: 4, 4: 5, 8: 0, 16: 2 }[b]; showKbT(); sendParamsToWorklet(); }
 function setKbOct(d) { kbMove(kbStart + 7 * d); }
-function noteOn(m, vel) { if (sent[m] !== undefined) return; sent[m] = m; document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m, vel}); if (window.songRecOn) songRecOn(m); }
+// while a key is down the 2D monitor draws what is coming out (two periods of the note), then the table of the oscillator again
+let liveAn = null, liveOn = false;
+function liveScope() {
+  const keys = Object.keys(sent);
+  if (!keys.length || !node) { liveOn = false; const ws = [0, 1, 2, 3, 2, 0][targetSlot]; if (Module._get_slot_L_ptr) showScope(ws); return; }
+  if (!liveAn) { liveAn = node.context.createAnalyser(); liveAn.fftSize = 8192; node.connect(liveAn); }
+  const x = new Float32Array(8192); liveAn.getFloatTimeDomainData(x);
+  const span = Math.min(4096, Math.max(64, Math.round(2 * node.context.sampleRate / (440 * Math.pow(2, (Math.min(...keys) - 69) / 12)))));
+  let at = 8192 - span - 1;
+  while (at > 0 && !(x[at - 1] <= 0 && x[at] > 0)) at--;
+  let top = 0; for (let i = 0; i < span; i++) top = Math.max(top, Math.abs(x[at + i]));
+  if (top < 0.003) { requestAnimationFrame(liveScope); return; }   // a note that has died out keeps its last wave
+  top = Math.max(top, 0.02);
+  const c = document.getElementById('scope'), g = c.getContext('2d');
+  g.fillStyle = '#050806'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#18241d'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, c.height * 0.5); g.lineTo(c.width, c.height * 0.5); g.stroke();
+  g.strokeStyle = '#4ade80'; g.lineWidth = 1.6; g.beginPath();
+  for (let i = 0; i < span; i++) g.lineTo(i / (span - 1) * c.width, (0.5 - 0.44 * x[at + i] / top) * c.height);
+  g.stroke();
+  requestAnimationFrame(liveScope);
+}
+function noteOn(m, vel) { if (sent[m] !== undefined) return; sent[m] = m; window.lastInstr = kbT & 1 ? 6 : kbT & 2 ? 4 : kbT & 16 ? 2 : kbT & 4 ? 5 : kbT & 8 ? 0 : 1; if (!liveOn) { liveOn = true; requestAnimationFrame(liveScope); } document.getElementById('k'+m)?.classList.add('active'); node?.port.postMessage({type:'noteOn', midi:m, vel}); if (window.songRecOn) songRecOn(m); }
 function noteOff(m) { if (sent[m] === undefined) return; delete sent[m]; document.getElementById('k'+m)?.classList.remove('active'); node?.port.postMessage({type:'noteOff', midi:m}); if (window.songRecOff) songRecOff(m); }
 window.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.click(); return; } const k = e.key.toLowerCase(); if (!e.repeat && KO[k] !== undefined && heldK[k] === undefined) { heldK[k] = kbBase() + KO[k]; noteOn(heldK[k]); } };
 window.onkeyup = e => { const k = e.key.toLowerCase(); if (heldK[k] !== undefined) { noteOff(heldK[k]); delete heldK[k]; } };
@@ -1129,6 +1185,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 })();
 </script>
 <script src="zeta_lab_ui.js?v=2"></script>
-<script src="sound_lab.js?v=1"></script>
+<script src="sound_lab.js?v=2"></script>
+<script src="fx3d.js?v=4"></script>
 </body>
 </html>

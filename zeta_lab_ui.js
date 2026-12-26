@@ -27,7 +27,7 @@
   function load() {
     if (loading) return loading;
     loading = new Promise((ok, no) => {
-      const s = document.createElement('script'); s.src = 'zeta_lab.js?v=1';
+      const s = document.createElement('script'); s.src = 'zeta_lab.js?v=4';
       s.onload = () => ZetaLab().then(m => { M = m; ok(); }, no); s.onerror = () => no(new Error('zeta_lab.js not found'));
       document.head.appendChild(s);
     });
