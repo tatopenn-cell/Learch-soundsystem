@@ -11,6 +11,9 @@
   const FX = Array.from({ length: 6 }, () => HOME.slice());
   const ECHO = Array.from({ length: 6 }, () => [375, 0, 20]);
   window.instrEcho = ECHO;
+  // the filter knobs of every instrument: cutoff, EG amount, EG decay
+  const VCF = Array.from({ length: 6 }, () => [14000, 0, 0.25]), VKEYS = ['cutoff', 'egamt', 'egdec'];
+  window.instrVcf = VCF;
   let lab = null, loading = null, timer = 0;
 
   function load() {
@@ -38,6 +41,7 @@
   window.fxShow = () => {
     KEYS.forEach((k, i) => { state[k] = FX[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
     ['fxDt', 'fxFb', 'fxHp'].forEach((k, i) => { state[k] = ECHO[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
+    VKEYS.forEach((k, i) => { state[k] = VCF[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
     types(); status(); surface = null;
   };
   function send(slot) {
@@ -49,6 +53,7 @@
   window.fxKnobs = () => {
     const p = KEYS.map(k => state[k]), slot = targetSlot;
     ECHO[slot] = [state.fxDt, state.fxFb, state.fxHp];
+    VCF[slot] = VKEYS.map(k => state[k]);
     if (p.every((v, i) => v === FX[slot][i])) return;
     FX[slot] = p; surface = null;
     clearTimeout(timer);
