@@ -5,6 +5,7 @@
 #include <complex>
 #include "lerch_phi_native.hpp"
 #include "lerch_table_fast.hpp"
+#include "LerchFx.h"
 
 struct LerchTableEngine {
     static constexpr int TABLE_SIZE = 1024;
@@ -15,7 +16,7 @@ struct LerchTableEngine {
 
     static inline std::complex<double> evalZetaCrit(double t) { return lerch_table::zeta_half_line(t); }
 
-    void computeSlot(int slot, int mode, double r, double sRe, double sIm, double aRe, double aIm) {
+    void computeSlot(int slot, int mode, double r, double sRe, double sIm, double aRe, double aIm, const lerch_fx::Weights* fx = nullptr) {
         slot &= 3;
         r = std::clamp(r, 0.05, 0.992);
         aRe = std::max(0.05, aRe);
@@ -50,6 +51,11 @@ struct LerchTableEngine {
             if (slot >= 1) v *= std::polar(1.0, zArg * std::sin(th));
             tL[i] = v.real(); tR[i] = v.imag();
             mL += tL[i]; mR += tR[i];
+        }
+        if (fx != nullptr) {
+            lerch_fx::apply(*fx, tL.data(), tR.data());
+            mL = 0.0; mR = 0.0;
+            for (int i = 0; i < TABLE_SIZE; ++i) { mL += tL[i]; mR += tR[i]; }
         }
         mL /= TABLE_SIZE; mR /= TABLE_SIZE;
         double amp = 1e-12;

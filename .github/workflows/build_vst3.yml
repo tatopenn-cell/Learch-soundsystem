@@ -1,7 +1,7 @@
 name: Build VST3
 on:
   push:
-    branches: [ main ]
+    branches: [ main, vst3-effects ]
     paths: [ 'vst3/**', 'src/**' ]
   workflow_dispatch:
 
@@ -29,7 +29,13 @@ jobs:
         run: |
           cd build_vst3/LerchSOUNDSYSTEM_artefacts/Release/VST3
           7z a -tzip ../../../../${{ matrix.asset }} *
+      - name: Keep the build as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
       - name: Publish Release Asset
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1.0

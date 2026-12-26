@@ -28,6 +28,7 @@ juce_add_plugin(LerchSOUNDSYSTEM
 target_sources(LerchSOUNDSYSTEM PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    ../src/hyp2f1_ariadne.c
 )
 
 target_include_directories(LerchSOUNDSYSTEM PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../src)
