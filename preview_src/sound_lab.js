@@ -16,7 +16,7 @@
   const box = document.createElement('div');
   box.id = 'sndView'; box.style.cssText = 'display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-height:0';
   box.innerHTML = '<div class="sx-bar"><span>INSTRUMENT</span><select id="sndSrc"><option value="last">LAST USED</option>' + TR.map((n, t) => '<option value="' + t + '">' + n + '</option>').join('') +
-    '<option value="all">ALL · one 3D each</option><option value="sum">SUMMARY · one 3D</option></select><button id="sndWave" class="on">WAVE</button><button id="sndSpec">SPECTRUM</button><button id="sndGo">SHOW ITS POINT ON THE FUNCTION →</button></div>' +
+    '<option value="sum">ALL · in one view</option><option value="all">ALL · one panel each</option></select><button id="sndWave" class="on">WAVE</button><button id="sndSpec">SPECTRUM</button><button id="sndGo">SHOW ITS POINT ON THE FUNCTION →</button></div>' +
     '<div class="lab-box"><canvas id="sndCv"></canvas></div><div class="sx-bar sx-status" id="sndInfo"></div><div class="lab-help">drag: rotate · PAUSE: a photo of this moment and of this instrument, the music goes on</div>';
   view.appendChild(box);
 
@@ -53,11 +53,28 @@
     const out = new Float32Array(NW); for (let k = 0; k < NW; k++) out[k] = x[at + 4 * k];
     return out;
   }
+  // at most twelve pictures a second, however often the signals arrive: the page stays free for the sound and the knobs
+  let pending = false, drawn = 0;
+  function later() {
+    if (pending) return;
+    pending = true;
+    setTimeout(() => { pending = false; drawn = performance.now(); draw(); }, Math.max(0, 80 - (performance.now() - drawn)));
+  }
+  // in the grid of seven panels: one snapshot in four and one point in two
+  const thin = ls => ls.filter((l, i) => (ls.length - 1 - i) % 4 === 0).map(l => Object.assign({}, l, { v: l.v.filter((x, j) => j % 2 === 0) }));
+  const quiet = TR.map(() => 0), top = TR.map(() => 0);
   function take(x) {
     if (paused) return;
     raw = x;
-    for (let t = 0; t < 7; t++) { hist[t].push(frame(x[t])); if (hist[t].length > H) hist[t].shift(); }
-    draw();
+    // drums and offbeat bass sound in short hits: the last wave of an instrument stays for 2 s after it falls silent, so all of them are seen together
+    for (let t = 0; t < 7; t++) {
+      let pk = 0; for (let i = 0; i < 1024; i++) pk = Math.max(pk, Math.abs(x[t][i]));
+      top[t] = Math.max(pk, top[t] * 0.97);
+      quiet[t] = pk > Math.max(0.002, 0.15 * top[t]) ? 0 : quiet[t] + 1;
+      if (quiet[t] > 0 && quiet[t] <= 2 * hz / 2048) continue;
+      hist[t].push(frame(x[t])); if (hist[t].length > H) hist[t].shift();
+    }
+    later();
   }
   const before = window.songMsg;
   window.songMsg = d => { if (d.type === 'scope') { hz = d.hz; take(d.x); } else before(d); };
@@ -97,7 +114,7 @@
     const t = current();
     if (opt.src === 'all') {
       const cols = w > 700 ? 3 : 2, rows = Math.ceil(7 / cols);
-      for (let k = 0; k < 7; k++) scene(g, (k % cols) * w / cols, Math.floor(k / cols) * h / rows, w / cols, h / rows, lines(k, HUE[k]), TR[k], []);
+      for (let k = 0; k < 7; k++) scene(g, (k % cols) * w / cols, Math.floor(k / cols) * h / rows, w / cols, h / rows, thin(lines(k, HUE[k])), TR[k], []);
     } else if (opt.src === 'sum') {
       const all = [];
       for (let k = 0; k < 7; k++) { const n = hist[k].length; for (let back = Math.min(3, n) - 1; back >= 0; back--) all.push({ v: hist[k][n - 1 - back], z: -1 + k / 3 - back * 0.05, gain: gain(k), col: HUE[k], a: back ? 0.35 : 1, label: back ? '' : TR[k] }); }
@@ -148,7 +165,7 @@
   setInterval(() => {
     const open = panel.classList.contains('open') && !view.hidden, want = open && sound;
     if (typeof node !== 'undefined' && node && sent !== want) { node.port.postMessage({ type: 'scope', on: want }); sent = want; }
-    if (open && sound) draw();
+    if (open && sound) later();
     if (open && !sound && follow && !paused && key() !== lastLook) { lastLook = key(); look(); }
   }, 250);
   show(true);

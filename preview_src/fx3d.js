@@ -9,6 +9,8 @@
   const KEYS = ['fxX', 'fxA', 'fxB1', 'fxB2', 'fxK', 'fxGa', 'fxGb', 'fxGc'], HOME = [0, 1, 1.5, 2, 4, 6, 1, 1];
   const TYPE = [0, 0, 0, 0, 0, 0]; // 0: 1F2, 1: 2F1
   const FX = Array.from({ length: 6 }, () => HOME.slice());
+  const ECHO = Array.from({ length: 6 }, () => [375, 0, 20]);
+  window.instrEcho = ECHO;
   let lab = null, loading = null, timer = 0;
 
   function load() {
@@ -35,6 +37,7 @@
   // the knobs show the effect of the instrument chosen in the oscillator
   window.fxShow = () => {
     KEYS.forEach((k, i) => { state[k] = FX[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
+    ['fxDt', 'fxFb', 'fxHp'].forEach((k, i) => { state[k] = ECHO[targetSlot][i]; if (knobEls[k]) knobEls[k].refresh(); });
     types(); status(); surface = null;
   };
   function send(slot) {
@@ -45,6 +48,7 @@
   // a knob has moved
   window.fxKnobs = () => {
     const p = KEYS.map(k => state[k]), slot = targetSlot;
+    ECHO[slot] = [state.fxDt, state.fxFb, state.fxHp];
     if (p.every((v, i) => v === FX[slot][i])) return;
     FX[slot] = p; surface = null;
     clearTimeout(timer);
