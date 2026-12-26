@@ -20,9 +20,9 @@ Real-time polyphonic web synthesizer powered by C++17 WebAssembly implementation
 ```math
 \(\Phi(z,s,a) = \sum_{k=0}^{\infty} \frac{z^{k}}{(a+k)^{s}}, \qquad \text{Li}_{s}(z) = z\,\Phi\)(z,s,1)
 ```
-* **Unique sonic signature:** The combination of analytic harmonic decay $(a+k)^{-s}$, orthogonal stereo projection ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$), and continuous complex-plane variations produces a harmonic spectrum that no traditional filter or geometric oscillator can reproduce.
+* **Unique sonic signature:** The combination of analytic harmonic decay $(a+k)^{-s}$, orthogonal stereo projection ($\text{Re}\,\Phi \to \text{Left}$, $\text{Im}\,\Phi \to \text{Right}$), and continuous complex-plane variations produces a harmonic spectrum that a few parameters move as a whole.
 
-### 1. Pure Analytic Synthesis (Zero Digital Aliasing)
+### 1. Pure Analytic Synthesis
 
 Instead of summing raw digital oscillators (which introduce metallic artifacts in the high frequencies), the C++17 engine directly evaluates the **Lerch Transcendent** $\Phi(z, s, a)$ and the **Polylogarithm** $\text{Li}_{s}(z)$ along a continuous circular orbit $z = r e^{i\theta}$:
 
@@ -46,6 +46,24 @@ The four slots occupy distinct frequency bands and rhythmic spaces so they never
 * **Slot 0 (909 Kick & Hats):** The kick operates in mono below 150 Hz with a fast exponential pitch sweep ($e^{-42t}$) and triggers automatic **sidechain ducking** (`sidechain = 0.30 -> 1.0`) that gently ducks the Pad and Lead on every hit, letting the mix breathe; the metallic hats sit above 8 kHz through a two-pole high-pass filter.
 * **Slot 1 (Pad $\Phi$):** Uses two slightly detuned oscillators (`0.9975` and `1.0025`) with cross-coupled L/R channels and slow metric swells.
 * **Slot 2 & Slot 3 (Lead/Acid + Crystals $\text{Li}_{s}$):** The upper-mid register of the Lead and the crystalline bells of the Polylogarithm (enriched by the stereo ping-pong dub delay) weave together without masking each other, while the final `Math.tanh` stage on the master output acts as a **warm analog limiter** that prevents any digital clipping.
+
+## A band-limited oscillator in C++17: measured
+
+A separate C++17 oscillator, one header with the standard library only, plays the series of this synthesizer: harmonic `k` is `r^k (a+k)^(-s)`.
+**Its source is not in this repository**; it is offered under a commercial licence. [The paper](https://tatopenn-cell.github.io/Dense-Evolution-Discovery/papers/lerch_sound/) describes the method.
+
+WebAssembly (Emscripten `-O2`, Node), Intel Core i5-8250U, 48 kHz:
+
+| Quantity | Value |
+| --- | --- |
+| one stereo voice | 20 ns a sample, 0.1 % of one core |
+| heap allocations while playing and while rebuilding the tables | none |
+| rebuild of the tables after a change of parameters | 2.3 ms |
+| memory of one set of tables | 696 KB |
+| largest spurious component (aliasing and interpolation), notes 24 to 108, three parameter sets | -69 dB in the worst case, down to -174 dB |
+| `s = 0` against the closed form of the discrete summation formula (Moorer, 1976) | 2.2e-7 of the peak |
+
+No listening test, no native timing, no measurement with parameters in motion.
 
 ## What is new in 1.4
 
