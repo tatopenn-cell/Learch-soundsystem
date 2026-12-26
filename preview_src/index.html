@@ -192,22 +192,28 @@ if ('serviceWorker' in navigator) {
   <div class="module">
     <div class="mod-hdr">
       <span>OSCILLATOR Φ(r·e<sup>iθ</sup>, σ+iτ, a) — COMPLEX PLANE</span>
-      <span>
-  <span id="oscWho" style="color:#f59e0b;margin-right:8px"></span>
-  <button id="tgt0" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(0)">KICK</button>
-  <button id="tgt5" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(5)">HATS</button>
-  <button id="tgt1" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(1)">PAD Φ</button>
-  <button id="tgt2" class="hw on" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(2)">ACID 303</button>
-  <button id="tgt3" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(3)">POLYLOG Li</button>
-  <button id="tgt4" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(4)">BASS</button>
-  <button id="phiBtn" class="hw" style="padding:2px 6px;font-size:0.62rem" title="il sustain segue i termini di Φ dello strumento" onclick="togglePhiSustain()">SUSTAIN Φ</button>
-  <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('saw')">303 SAW</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('squelch')">SQUELCH</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('rubber')">RUBBER</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('scream')">SCREAM</button>
-      </span>
+      <span id="oscWho" style="color:#f59e0b"></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px">
+      <span style="font-size:0.56rem;color:#8a8f98;width:78px">STRUMENTO</span>
+      <button id="tgt0" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(0)">KICK</button>
+      <button id="tgt5" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(5)">HATS</button>
+      <button id="tgt1" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(1)">PAD Φ</button>
+      <button id="tgt2" class="hw on" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(2)">ACID 303</button>
+      <button id="tgt3" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(3)">POLYLOG Li</button>
+      <button id="tgt4" class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setTargetSlot(4)">BASS</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px">
+      <span style="font-size:0.56rem;color:#8a8f98;width:78px">PRESET</span>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
+      <span style="width:10px"></span>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('saw')">303 SAW</button>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('squelch')">SQUELCH</button>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('rubber')">RUBBER</button>
+      <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('scream')">SCREAM</button>
+      <span style="width:10px"></span>
+      <button id="phiBtn" class="hw" style="padding:2px 6px;font-size:0.62rem" title="il sustain segue i termini di Φ dello strumento" onclick="togglePhiSustain()">SUSTAIN Φ</button>
     </div>
     <div class="knobs-grid" id="knobs-lerch"></div>
     <div class="mod-hdr" style="margin-top:6px"><span>EFFETTO · <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="0" onclick="fxType(0)">1F2 Boost</button> <button class="hw" style="padding:2px 6px;font-size:0.62rem" data-fx="1" onclick="fxType(1)">2F1 Ariadne</button></span><span id="fxInfo" style="font-size:0.56rem;text-transform:none"></span></div>
@@ -233,7 +239,7 @@ if ('serviceWorker' in navigator) {
     <div class="mod-hdr">
       <span>RHYTHM SECTION · 909 KICK · HATS · ECHO · CLOCK</span>
       <span>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,50,3.0,1.0,0.35,155,1.5)">TEKNO 155 SUB</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,50,3.0,1.0,0.35,1.5)">TEKNO SUB</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(48,110,9.5,1.6,0.20)">SOFT 909</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(47,145,7.8,2.2,0.55)">TEKNO PUNCH</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setKickPreset(44,210,5.5,3.4,0.85)">HARD RAVE</button>
@@ -299,7 +305,7 @@ if ('serviceWorker' in navigator) {
   <div class="kbwin" id="kbWin"><div class="ktrack" id="keyboard"></div></div>
   <div class="kbmap" id="kbMap"></div>
 </div>
-<script src="lich_engine.js?v=305"></script>
+<script src="lich_engine.js?v=313"></script>
 <script>
 let ctx, node, N = 1024;
 let bassOn = false;
@@ -378,7 +384,7 @@ knobSpecs.forEach(k => {
   state[k.id] = k.val;
   const host = document.getElementById('knobs-' + k.grp);
   // these are driven by the envelope knobs of the oscillator, for the instrument chosen there
-  if (!host || ['att', 'rel', 'kdec', 'hcdec', 'polyDec'].includes(k.id)) return;
+  if (!host || ['att', 'rel', 'kdec', 'hcdec', 'polyDec', 'reso'].includes(k.id)) return;
   const wrap = document.createElement('div'); wrap.className = 'knob-wrap';
   const dial = document.createElement('div'); dial.className = 'knob';
   const lbl = document.createElement('div'); lbl.className = 'k-lbl'; lbl.textContent = k.lbl;
@@ -559,7 +565,7 @@ function sendParamsToWorklet() {
   if (window.songSend && !window.songSent) { window.songSent = true; songSend(); if (window.songMixSend) songMixSend(); }
   node.port.postMessage({ type: 'seq', playing, holdOn, kickOn, kickVol: state.kvol, hatsOn, hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatGroove: Math.round(state.hgroove), hatsVol: state.hvol, hatClosedDec: state.hcdec, hatOpenDec: state.hodec, hatTone: state.htone, hatsVol: state.hvol, hatDecay: state.hdec, arpOn, arpMode: Math.round(state.arpMode), arpOct: Math.round(state.arpOct), arpDiv: Math.round(state.arpDiv), loopOn, loopPat: Math.round(state.loopPat), bpm: state.bpm });
   node.port.postMessage({ type: 'kickParams', kSub: state.ksub, kPunch: state.kpunch, kDecay: state.kdec, kDrive: state.kdrv, kAttack: state.katt, kHarm: state.kharm });
-  node.port.postMessage({ type: 'layers', echoes: window.instrEcho, padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: state.cutoff, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
+  node.port.postMessage({ type: 'layers', echoes: window.instrEcho, padOn, padChordMode: Math.round(state.padCh), padMetric: Math.round(state.padMet), padVol: state.padvol, padVoices: (state.padVoices || 8), polyOn, polyMode: Math.round(state.polyMode), polyOct: Math.round(state.polyOct), polyPat: Math.round(state.polyPat), polyDiv: Math.round(state.polyDiv), polyDec: state.polyDec, polyVol: state.polyvol, echoAmt: state.echo, cutoff: 14000, vcf: window.instrVcf, reso: state.reso, egAmt: state.egamt, egDec: state.egdec, kbTargets: kbT, bassOn, bassVol: state.bassvol, padGate: Math.round(state.padgate), padMode: Math.round(state.padmode) });
   node.port.postMessage({ type: 'env', attack: state.att, release: state.rel, gain: state.gain });
   sendEnvelopes();
 }
@@ -717,7 +723,7 @@ function acidPreset(name) {
   onKnobChange(true);
 }
 function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai }); ['r','sr','si','ar','ai'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(true); }
-function setKickPreset(ksub, kpunch, kdec, kdrv, katt, bpm, kharm) { const o = { ksub, kpunch, kdec, kdrv, kharm: kharm === undefined ? 64 : kharm }; if (katt !== undefined) o.katt = katt; if (bpm !== undefined) o.bpm = bpm; Object.assign(state, o); Object.keys(o).forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
+function setKickPreset(ksub, kpunch, kdec, kdrv, katt, kharm) { const o = { ksub, kpunch, kdec, kdrv, kharm: kharm === undefined ? 64 : kharm }; if (katt !== undefined) o.katt = katt; Object.assign(state, o); Object.keys(o).forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
 function syncRhythmButtons() {
   for (let i = 0; i < 8; i++) {
   }
@@ -810,7 +816,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=312');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=314');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
@@ -1185,7 +1191,7 @@ if (_ib) _ib.onclick = async () => { if (!window._dp) return; window._dp.prompt(
 })();
 </script>
 <script src="zeta_lab_ui.js?v=2"></script>
-<script src="sound_lab.js?v=2"></script>
-<script src="fx3d.js?v=4"></script>
+<script src="sound_lab.js?v=3"></script>
+<script src="fx3d.js?v=5"></script>
 </body>
 </html>

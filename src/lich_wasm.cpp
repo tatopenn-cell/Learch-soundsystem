@@ -47,6 +47,43 @@ static void apply_fx(double* tL, double* tR)
    for (int i = 0; i < TABLE_SIZE; ++i) { tL[i] = x[i].real(); tR[i] = x[i].imag(); }
 }
 
+// Hurwitz zeta(s, x) by Euler-Maclaurin: n terms of the series, the tail integral and eight Bernoulli corrections
+static std::complex<double> hurwitz_em(std::complex<double> s, std::complex<double> x)
+{
+   static const double B[8] = {1.0 / 6, -1.0 / 30, 1.0 / 42, -1.0 / 30, 5.0 / 66, -691.0 / 2730, 7.0 / 6, -3617.0 / 510};
+   const int n = 14 + static_cast<int>(std::abs(s));
+   std::complex<double> sum = 0.0;
+   for (int k = 0; k < n; ++k) sum += std::pow(x + static_cast<double>(k), -s);
+   const std::complex<double> y = x + static_cast<double>(n), p = std::pow(y, -s);
+   sum += p * y / (s - 1.0) + 0.5 * p;
+   std::complex<double> t = s * p / y;   // (s)_1 y^(-s-1)
+   double f = 2.0;                       // (2j)!
+   for (int j = 1; j <= 8; ++j)
+   {
+      sum += (B[j - 1] / f) * t;
+      t *= (s + (2.0 * j - 1.0)) * (s + 2.0 * j) / (y * y);
+      f *= (2.0 * j + 1.0) * (2.0 * j + 2.0);
+   }
+   return sum;
+}
+
+// Phi(e^(2 pi i j / N), s, a) at all the N points of the unit circle: with k = m + N n the series is
+// sum_m e^(2 pi i j m / N) N^(-s) zeta(s, (a + m) / N), that is N Hurwitz values and one FFT
+static bool unit_circle(std::complex<double> s, std::complex<double> a, std::complex<double>* out)
+{
+   if (std::abs(s - 1.0) < 1e-6) return false;
+   static std::vector<std::complex<double>> x(TABLE_SIZE);
+   const std::complex<double> scale = std::pow(static_cast<double>(TABLE_SIZE), -s);
+   for (int m = 0; m < TABLE_SIZE; ++m) x[m] = scale * hurwitz_em(s, (a + static_cast<double>(m)) / static_cast<double>(TABLE_SIZE));
+   lerch_table::fft_plus(x);
+   for (int j = 0; j < TABLE_SIZE; ++j)
+   {
+      if (!std::isfinite(x[j].real()) || !std::isfinite(x[j].imag())) return false;
+      out[j] = x[j];
+   }
+   return true;
+}
+
 extern "C" {
 EMSCRIPTEN_KEEPALIVE float* get_fx_ptr() { return g_fx; }
 EMSCRIPTEN_KEEPALIVE void set_fx(int on) { g_fx_on = on != 0; }
@@ -105,6 +142,7 @@ EMSCRIPTEN_KEEPALIVE void compute_slot(int slot, int mode, double r, double s_re
     bool fast = false;
 #ifndef LERCH_TABLE_NO_FAST
     if (r_eff <= 0.995 && lerch_table::direct_circle(r_eff, delta, s, a, TABLE_SIZE, phi_circle)) fast = true;
+    else if (r_eff == 1.0 && delta == 0.0 && unit_circle(s, a, phi_circle)) fast = true;   // the hats: z on the unit circle
 #endif
     for (int i = 0; i < TABLE_SIZE; ++i) {
         double th = (2.0 * PI * i) / TABLE_SIZE;

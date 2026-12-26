@@ -16,7 +16,7 @@
   const box = document.createElement('div');
   box.id = 'sndView'; box.style.cssText = 'display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-height:0';
   box.innerHTML = '<div class="sx-bar"><span>INSTRUMENT</span><select id="sndSrc"><option value="last">LAST USED</option>' + TR.map((n, t) => '<option value="' + t + '">' + n + '</option>').join('') +
-    '<option value="sum">ALL · in one view</option><option value="all">ALL · one panel each</option></select><button id="sndWave" class="on">WAVE</button><button id="sndSpec">SPECTRUM</button><button id="sndGo">SHOW ITS POINT ON THE FUNCTION →</button></div>' +
+    '<option value="sum">ALL · in one view</option><option value="all">ALL · 3 panels at a time</option></select><button id="sndNext" hidden>NEXT 3</button><button id="sndWave" class="on">WAVE</button><button id="sndSpec">SPECTRUM</button><button id="sndGo">SHOW ITS POINT ON THE FUNCTION →</button></div>' +
     '<div class="lab-box"><canvas id="sndCv"></canvas></div><div class="sx-bar sx-status" id="sndInfo"></div><div class="lab-help">drag: rotate · PAUSE: a photo of this moment and of this instrument, the music goes on</div>';
   view.appendChild(box);
 
@@ -53,15 +53,16 @@
     const out = new Float32Array(NW); for (let k = 0; k < NW; k++) out[k] = x[at + 4 * k];
     return out;
   }
-  // at most twelve pictures a second, however often the signals arrive: the page stays free for the sound and the knobs
+  // at most eight pictures a second, however often the signals arrive: the page stays free for the sound and the knobs
   let pending = false, drawn = 0;
   function later() {
     if (pending) return;
     pending = true;
-    setTimeout(() => { pending = false; drawn = performance.now(); draw(); }, Math.max(0, 80 - (performance.now() - drawn)));
+    setTimeout(() => { pending = false; drawn = performance.now(); draw(); }, Math.max(0, 125 - (performance.now() - drawn)));
   }
   // in the grid of seven panels: one snapshot in four and one point in two
   const thin = ls => ls.filter((l, i) => (ls.length - 1 - i) % 4 === 0).map(l => Object.assign({}, l, { v: l.v.filter((x, j) => j % 2 === 0) }));
+  let page = 0;
   const quiet = TR.map(() => 0), top = TR.map(() => 0);
   function take(x) {
     if (paused) return;
@@ -112,9 +113,13 @@
     if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
     const t = current();
+    $('sndNext').hidden = opt.src !== 'all';
     if (opt.src === 'all') {
-      const cols = w > 700 ? 3 : 2, rows = Math.ceil(7 / cols);
-      for (let k = 0; k < 7; k++) scene(g, (k % cols) * w / cols, Math.floor(k / cols) * h / rows, w / cols, h / rows, thin(lines(k, HUE[k])), TR[k], []);
+      // at most three panels, stacked: the instruments that have sounded, three at a time
+      const on = TR.map((n, k) => k).filter(k => peak(k) > 0.002), pages = Math.max(1, Math.ceil(on.length / 3));
+      page %= pages;
+      on.slice(3 * page, 3 * page + 3).forEach((k, i) => scene(g, 0, i * h / 3, w, h / 3, thin(lines(k, HUE[k])), TR[k], []));
+      $('sndNext').textContent = 'NEXT 3 (' + (page + 1) + '/' + pages + ')';
     } else if (opt.src === 'sum') {
       const all = [];
       for (let k = 0; k < 7; k++) { const n = hist[k].length; for (let back = Math.min(3, n) - 1; back >= 0; back--) all.push({ v: hist[k][n - 1 - back], z: -1 + k / 3 - back * 0.05, gain: gain(k), col: HUE[k], a: back ? 0.35 : 1, label: back ? '' : TR[k] }); }
@@ -154,6 +159,7 @@
     // a photo keeps its last block of samples: show it in the other representation too
     hist = raw.map(x => [frame(x)]); draw();
   };
+  $('sndNext').onclick = () => { page++; draw(); };
   const cv = $('sndCv');
   cv.style.cursor = 'grab'; cv.style.touchAction = 'none';
   cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
