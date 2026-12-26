@@ -501,7 +501,7 @@ class LichProcessor extends AudioWorkletProcessor {
         const octShift = (Math.max(1, Math.round(this.arpOct)) - 2) * 12;
         const pat = this.lerchPattern(2, this.loopPat % 65, 36), ii = (this.loopIdx++) & 15, nb = pat[ii];
         let slid = false;
-        if (nb !== null && pat.sld[ii] && (this.kbTargets & 1)) {
+        if (nb !== null && pat.sld[ii]) {
           for (let q = this.voices.length - 1; q >= 0; q--) {
             const v = this.voices[q];
             if (v.auto && v.gate) { v.slideTo = 440.0 * Math.pow(2.0, (nb + octShift - 69) / 12.0); v.acc = pat.acc[ii] ? 1 : 0; slid = true; break; }
@@ -509,7 +509,7 @@ class LichProcessor extends AudioWorkletProcessor {
         }
         if (!slid) {
           for (const v of this.voices) if (v.auto) v.gate = false;
-          if (nb !== null) this.playNote(nb + octShift, true, pat.acc[ii]);
+          if (nb !== null) this.playNote(nb + octShift, true, pat.acc[ii], 1);   // the ACID SEQ always plays the acid
         }
       } else if (this.arpOn) {
         const src = this.holdOn ? this.latchNotes : this.heldNotes;
@@ -642,7 +642,7 @@ class LichProcessor extends AudioWorkletProcessor {
     this.vibT += len / sampleRate; this.padGlide = this.padMode === 0 ? 0.0008 : 0.00017;
     for (let v = 0; v < 32; v++) this.padVib[v] = this.padMode === 1 ? 1.0 + 0.0035 * Math.sin(2.0 * Math.PI * 5.3 * this.vibT + v * 1.7) : (this.padMode === 2 ? 1.0 + 0.0015 * Math.sin(2.0 * Math.PI * 0.3 * this.vibT + v * 1.1) : 1.0);
     const fcPad = this.padMode === 2 ? Math.min(this.smCutoff, 5000.0) * Math.pow(2.0, -4.0 + 4.0 * (0.5 - 0.5 * Math.cos(2.0 * Math.PI * ((this.stepPos % 64.0) / 64.0))))
-      : (this.padMode === 1 ? Math.min(this.smCutoff, 4500.0) : this.smCutoff) * Math.pow(2.0, 0.75 * this.padModLast) * egOf(this.padEg);
+      : (this.padMode === 1 ? Math.min(this.smCutoff, 4500.0) : this.smCutoff) * Math.pow(2.0, 0.75 * this.padModLast) * (this.padKbHeld ? egOf(this.padEg) : 1.0);
     for (let v = 0; v < 32; v++) { const fq = this.padCurFreqs[v] * ((v & 3) === 0 ? 0.5 : 1.0) * 1.0045; this.setLv(this.padSt[v], this.levelX(fq, fcPad), this.gainForFc(fq, fcPad)); }
 
     const metSteps = new Array(32, 16, 12, 10, 14, 11, 13, 3, 5, 7, 64, 8);

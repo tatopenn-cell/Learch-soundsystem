@@ -203,7 +203,10 @@ if ('serviceWorker' in navigator) {
   <button id="phiBtn" class="hw" style="padding:2px 6px;font-size:0.62rem" title="il sustain segue i termini di Φ dello strumento" onclick="togglePhiSustain()">SUSTAIN Φ</button>
   <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.45,3.0,0,1.0,0)">SUB</button>
         <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.88,1.8,2.5,1.4,0.3)">PAD</button>
-        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="setPreset(0.975,1.20,7.0,1.6,0.8)">ACID 303</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('saw')">303 SAW</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('squelch')">SQUELCH</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('rubber')">RUBBER</button>
+        <button class="hw" style="padding:2px 6px;font-size:0.62rem" onclick="acidPreset('scream')">SCREAM</button>
       </span>
     </div>
     <div class="knobs-grid" id="knobs-lerch"></div>
@@ -699,6 +702,20 @@ function onKnobChange(isWasm) {
   if (isWasm) scheduleWasm();
 }
 
+// acid presets in the manner of the TB-303: a sawtooth (harmonic k close to 1/k: Phi with s near 1, a = 1), a resonant cut that every note
+// opens and closes with a single decay, short amplitude. They set the ACID oscillator and the filter knobs.
+const ACID = {
+  saw:     { r: 0.985, sr: 1.0,  cutoff: 3000, egamt: 3.0, egdec: 0.25, eres: 1.6, edec: 0.30, esus: 0.6 },
+  squelch: { r: 0.985, sr: 1.0,  cutoff: 2500, egamt: 4.0, egdec: 0.15, eres: 2.0, edec: 0.20, esus: 0.4 },
+  rubber:  { r: 0.980, sr: 1.3,  cutoff: 1200, egamt: 2.0, egdec: 0.35, eres: 1.4, edec: 0.40, esus: 0.8 },
+  scream:  { r: 0.985, sr: 0.8,  cutoff: 6000, egamt: 3.0, egdec: 0.60, eres: 2.0, edec: 0.60, esus: 0.8 },
+};
+function acidPreset(name) {
+  setTargetSlot(2);
+  Object.assign(state, { si: 0, ar: 1, ai: 0, eatk: 0.003, erel: 0.02 }, ACID[name]);
+  ['r', 'sr', 'si', 'ar', 'ai', 'eatk', 'edec', 'esus', 'erel', 'eres', 'cutoff', 'egamt', 'egdec'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); });
+  onKnobChange(true);
+}
 function setPreset(r, sr, si, ar, ai) { Object.assign(state, { r, sr, si, ar, ai }); ['r','sr','si','ar','ai'].forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(true); }
 function setKickPreset(ksub, kpunch, kdec, kdrv, katt, bpm, kharm) { const o = { ksub, kpunch, kdec, kdrv, kharm: kharm === undefined ? 64 : kharm }; if (katt !== undefined) o.katt = katt; if (bpm !== undefined) o.bpm = bpm; Object.assign(state, o); Object.keys(o).forEach(id => { if (knobEls[id]) knobEls[id].refresh(); }); onKnobChange(false); }
 function syncRhythmButtons() {
@@ -793,7 +810,7 @@ Module.onRuntimeInitialized = () => { N = Module._get_table_size(); runWasmLead(
 document.getElementById('startBtn').onclick = async () => {
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: 48000 });
-    await ctx.audioWorklet.addModule('lich_worklet.js?v=309');
+    await ctx.audioWorklet.addModule('lich_worklet.js?v=311');
     node = new AudioWorkletNode(ctx, 'lich-processor', { outputChannelCount: [2] });
     node.connect(ctx.destination);
     node.port.onmessage = e => { if (window.songMsg) songMsg(e.data); if (e.data.type === 'step' && playing) for (let i = 0; i < 16; i++) document.getElementById('led' + i).classList.toggle('on', i === e.data.step); };
