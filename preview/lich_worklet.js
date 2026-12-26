@@ -98,7 +98,7 @@ class LichProcessor extends AudioWorkletProcessor {
     // (GIBBS, q) is linear: q in [0, 1] is (1 - q) Fejer + q sharp partial sum, q in (1, 2] is the sharp one plus (q - 1) 4 emphasis (a peak at K).
     this.NL = 19;
     this.egAmt = 0.0; this.egDec = 0.25; this.polyEg = 0.0; this.polyKb = false; this.kickKb = false; this.kickKbF = 0.0;
-    this.padKbF = 220.0; this.padKbHeld = false; this.padKbG = 0.0; this.kbTargets = 1; this.kbSel = 1; this.padEg = 1.0;
+    this.padKbF = 220.0; this.padKbHeld = false; this.padKbG = 0.0; this.kbTargets = 1; this.padEg = 1.0;
     // the echo of every instrument (kick, pad, acid, polylog, bass, hats): a delay line per side, time and feedback of its own; feedback 0 is off
     this.ecN = Math.ceil(sampleRate * 2.0); this.ecW = 0;
     this.ec = Array.from({ length: 6 }, () => ({ L: new Float32Array(this.ecN), R: new Float32Array(this.ecN), d: sampleRate * 0.375, to: sampleRate * 0.375, fb: 0.0, smFb: 0.0, a: 0.0026, smA: 0.0026, lpL: 0.0, lpR: 0.0 }));
@@ -199,7 +199,7 @@ class LichProcessor extends AudioWorkletProcessor {
         if (m.polyPat !== undefined) this.polyPat = m.polyPat;
         this.polyDiv = (m.polyDiv !== undefined ? m.polyDiv : 2); this.polyDec = m.polyDec || 0.99965; this.polyVol = m.polyVol;
         this.echoAmt = m.echoAmt; if (m.cutoff !== undefined) this.cutoff = m.cutoff; if (m.reso !== undefined) this.reso = m.reso;
-        if (m.kbSel !== undefined) this.kbSel = m.kbSel; if (m.echoes) m.echoes.forEach((e, i) => { this.ec[i].to = Math.min(this.ecN - 2, Math.max(1, e[0] * sampleRate / 1000)); this.ec[i].fb = Math.min(0.9, Math.max(0, e[1])); this.ec[i].a = 1 - Math.exp(-2 * Math.PI * Math.max(20, e[2]) / sampleRate); }); if (m.padMode !== undefined) this.padMode = m.padMode | 0; if (m.bassOn !== undefined) this.bassOn = !!m.bassOn; if (m.bassVol !== undefined) this.bassVol = m.bassVol; if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
+        if (m.echoes) m.echoes.forEach((e, i) => { this.ec[i].to = Math.min(this.ecN - 2, Math.max(1, e[0] * sampleRate / 1000)); this.ec[i].fb = Math.min(0.9, Math.max(0, e[1])); this.ec[i].a = 1 - Math.exp(-2 * Math.PI * Math.max(20, e[2]) / sampleRate); }); if (m.padMode !== undefined) this.padMode = m.padMode | 0; if (m.bassOn !== undefined) this.bassOn = !!m.bassOn; if (m.bassVol !== undefined) this.bassVol = m.bassVol; if (m.padGate !== undefined) { this.padGateOn = !!m.padGate; if (!this.padGateOn) this.padGateTarget = 1.0; } if (m.egAmt !== undefined) this.egAmt = m.egAmt; if (m.egDec !== undefined) this.egDec = m.egDec; if (m.kbTargets !== undefined) this.kbTargets = m.kbTargets | 0;
       } else if (m.type === 'seq') {
         if (m.playing && !this.playing) { this.stepPos = 0.0; this.lastStep = -1; this.cStart.fill(0); }
         this.playing = m.playing;
@@ -360,7 +360,7 @@ class LichProcessor extends AudioWorkletProcessor {
   // ---- session clips ----
   // the instrument of a track; KEYS keeps the choice made on the keyboard
   trackTargets(t, own) { return t === 6 ? (own || this.kbTargets) : [8, 32, 16, 65, 2, 4][t]; }
-  liveTargets() { return this.armT >= 0 ? this.trackTargets(this.armT, 0) : this.kbSel; }
+  liveTargets() { return this.armT >= 0 ? this.trackTargets(this.armT, 0) : this.kbTargets; }
   // with nothing sounding, a launch starts at once instead of waiting for the next bar
   clipRestart() {
     if (this.playing && this.cOn.every(v => !v) && this.cQ.every(v => v < 0) && !(this.kickOn || this.hatsOn || this.bassOn || this.loopOn || this.padOn || this.polyOn)) { this.stepPos = 0.0; this.lastStep = -1; }
